@@ -1,0 +1,21 @@
+# Adaptive Home Intelligence
+
+Adaptive Home Intelligence (AHI) is a planned Home Assistant custom integration for learning household patterns, interpreting device states and coordinating bounded, explainable actions.
+
+**Status: planning.** No installable release is available yet.
+
+## Principles
+
+- Local-first, provider-neutral and optional cloud connectivity.
+- Compatible with ordinary Home Assistant installations, regardless of device manufacturer or household size.
+- Read-only by default; autonomous actions require explicit authorization.
+- Existing automations and equipment safety controls remain independent.
+- No mandatory external database, Node-RED, paid service or custom dashboard.
+
+## Development
+
+See [development rules](AGENTS.md), [contribution guide](CONTRIBUTING.md), [architecture](docs/architecture.md), [roadmap](docs/roadmap.md) and [security policy](SECURITY.md).
+
+English is the primary project language. German and English interface translations are planned from the first functional release.
+
+AHI is an independent community project and is not affiliated with Home Assistant or the Open Home Foundation.
