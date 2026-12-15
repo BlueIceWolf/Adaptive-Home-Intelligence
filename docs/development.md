@@ -8,6 +8,8 @@ The monorepo contains integration/, apps/, engine/, protocol/ and tests/. Distri
 
 Use Python 3.13 and install the pinned test environment with `python -m pip install -r requirements-dev.txt`. Run `python scripts/verify.py` for compilation, Ruff, Engine and Home Assistant tests, deterministic package validation, and JSON/YAML parsing. With Docker available, run `bash scripts/container_smoke.sh IMAGE` against a locally built image. The build workflow runs these same checks and the container smoke test; the verification workflow never builds or publishes images.
 
+Run the full verification suite on Linux or WSL2. Home Assistant's test harness imports POSIX-only modules and cannot run on native Windows; on Windows, passing Engine and package tests do not verify the Core config flow.
+
 The alpha implements the HTTPS health/protocol endpoints, staged pairing, credential rotation, Supervisor discovery, and the Core setup flow. Automated local tests do not establish that the app installs or discovers correctly on real HA OS; that remains a manual acceptance gate.
 
 Use available, authorized devices dynamically. Track device and entity registry changes, sensor quality, availability and provenance. New sensors can improve capabilities after authorization. Do not equate room occupancy with an identified resident. Personal learning is opt-in and must support deletion and correction.
