@@ -23,3 +23,7 @@ AHI is an independent community project and is not affiliated with Home Assistan
 ## Components
 
 AHI consists of Core (a native Home Assistant integration) and Engine (a Home Assistant app or standalone container), maintained in this same repository. Core provides the secure connection to HA; Engine handles intelligent processing. See [architecture](docs/architecture.md) and [protocol security](docs/protocol-security.md). The software is free to use under the [AHI Software License](LICENSE), not an unrestricted open-source license.
+
+## Setup goal
+
+Install and start Engine, add Core in Home Assistant, then confirm the discovered instance. Core generates and enrolls a unique connection credential automatically after secure identity verification. No manual permanent token configuration is required. A secure manual bootstrap fallback is provided when the platform cannot authenticate discovery automatically.
