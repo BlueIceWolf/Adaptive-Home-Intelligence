@@ -7,6 +7,8 @@ services:
       - "127.0.0.1:8443:8443"
     volumes:
       - ahi-engine-data:/data
+    environment:
+      AHI_PAIRING_ENABLED: ${AHI_PAIRING_ENABLED:-false}
     restart: unless-stopped
 
 volumes:

@@ -1,3 +1,3 @@
 # Engine
 
-The initial Engine module implements a minimal versioned health response. It intentionally has no access to Home Assistant, no network listener, no model provider and no device control. The HTTPS server and authenticated enrollment are the next development increment.
+The Engine is a local HTTPS service with a versioned health/protocol response, persistent identity and certificate, staged enrollment, credential rotation and bounded Supervisor/Zeroconf discovery. It does not have Home Assistant API access, model providers or device-control code. The Supervisor token is used only for the documented app-info and discovery endpoints in HA OS app mode.

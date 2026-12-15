@@ -55,6 +55,7 @@ class PairingStore:
     def _load(self) -> None:
         if self._storage_path is None or not self._storage_path.exists():
             return
+        os.chmod(self._storage_path, 0o600)
         with self._storage_path.open("r", encoding="utf-8") as handle:
             data = json.load(handle)
         if not isinstance(data, dict) or data.get("format_version") not in (1, 2):
@@ -228,7 +229,19 @@ class PairingStore:
         ]
         for transaction_id in rotation_expired:
             del self._rotation_pending[transaction_id]
-        return len(expired) + len(pending_expired) + len(rotation_expired)
+        completed_expired = [
+            transaction_id
+            for transaction_id, (_, _, expires_at) in self._rotation_completed.items()
+            if now >= expires_at
+        ]
+        for transaction_id in completed_expired:
+            del self._rotation_completed[transaction_id]
+        return (
+            len(expired)
+            + len(pending_expired)
+            + len(rotation_expired)
+            + len(completed_expired)
+        )
 
     def prepare_enrollment(
         self, code: str, installation_id: str, access_key: bytes

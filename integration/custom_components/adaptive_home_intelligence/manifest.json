@@ -4,6 +4,7 @@
   "codeowners": ["@BlueIceWolf"],
   "config_flow": true,
   "documentation": "https://github.com/BlueIceWolf/Adaptive-Home-Intelligence",
+  "homeassistant": "2026.10.4",
   "integration_type": "service",
   "iot_class": "local_polling",
   "requirements": [],

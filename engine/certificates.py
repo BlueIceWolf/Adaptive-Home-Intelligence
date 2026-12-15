@@ -16,6 +16,7 @@ def certificate_fingerprint(certificate: Path) -> str:
             "-sha256",
         ],
         check=True,
+        stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
     )
@@ -37,12 +38,14 @@ def ensure_certificate(directory: Path, hostnames: list[str]) -> tuple[Path, Pat
             subprocess.run(
                 ["openssl", "x509", "-in", str(certificate), "-noout", "-checkend", "2592000"],
                 check=True,
+                stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )
             subprocess.run(
                 ["openssl", "pkey", "-in", str(private_key), "-noout", "-check"],
                 check=True,
+                stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )
@@ -98,6 +101,7 @@ def ensure_certificate(directory: Path, hostnames: list[str]) -> tuple[Path, Pat
             str(config),
         ],
         check=True,
+        stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
     )

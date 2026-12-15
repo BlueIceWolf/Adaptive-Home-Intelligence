@@ -10,8 +10,10 @@ def load_or_create_engine_id(data_directory: Path) -> str:
     if identity_path.exists():
         data = json.loads(identity_path.read_text(encoding="utf-8"))
         engine_id = data.get("engine_id") if isinstance(data, dict) else None
-        if isinstance(engine_id, str) and len(engine_id) <= 128:
+        if isinstance(engine_id, str) and engine_id and len(engine_id) <= 128:
+            os.chmod(identity_path, 0o600)
             return engine_id
+        raise ValueError("Stored Engine identity is invalid")
 
     engine_id = str(uuid.uuid4())
     temporary = identity_path.with_suffix(".tmp")

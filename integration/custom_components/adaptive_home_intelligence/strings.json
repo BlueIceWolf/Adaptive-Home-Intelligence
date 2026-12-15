@@ -3,28 +3,28 @@
     "step": {
       "user": {
         "title": "Connect to AHI Engine",
-        "description": "Enter the Engine URL, certificate fingerprint and one-time pairing code.",
+        "description": "Enter the Engine URL, its verified certificate fingerprint and the app administrator authorization code.",
         "data": {
           "url": "Engine URL",
           "certificate_fingerprint": "SHA-256 certificate fingerprint",
-          "pairing_code": "Pairing code"
-        },
+          "pairing_code": "App administrator authorization code"
+        }
+      },
       "confirm": {
         "title": "Confirm discovered Engine",
         "description": "Confirm connection to {url}.",
         "data": {
           "certificate_fingerprint": "SHA-256 certificate fingerprint",
-          "pairing_code": "Pairing code"
+          "pairing_code": "App administrator authorization code"
         }
       },
       "reauth_confirm": {
         "title": "Reauthenticate AHI Engine",
-        "description": "Verify the changed certificate and enter a new pairing code.",
+        "description": "Verify the changed certificate and enter the app administrator authorization code.",
         "data": {
           "certificate_fingerprint": "SHA-256 certificate fingerprint",
-          "pairing_code": "Pairing code"
+          "pairing_code": "App administrator authorization code"
         }
-      }
       }
     },
     "error": {

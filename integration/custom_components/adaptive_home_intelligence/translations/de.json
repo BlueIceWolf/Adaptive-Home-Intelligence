@@ -3,28 +3,28 @@
     "step": {
       "user": {
         "title": "Mit der AHI Engine verbinden",
-        "description": "Engine-Adresse, Zertifikatsfingerabdruck und einmaligen Kopplungscode eingeben.",
+        "description": "Engine-Adresse, gepruften Zertifikatsfingerabdruck und den Administratorcode der App eingeben.",
         "data": {
           "url": "Engine-Adresse",
           "certificate_fingerprint": "SHA-256-Zertifikatsfingerabdruck",
-          "pairing_code": "Kopplungscode"
-        },
+          "pairing_code": "Administratorcode der App"
+        }
+      },
       "confirm": {
         "title": "Erkannte Engine bestätigen",
         "description": "Verbindung zu {url} bestätigen.",
         "data": {
           "certificate_fingerprint": "SHA-256-Zertifikatsfingerabdruck",
-          "pairing_code": "Kopplungscode"
+          "pairing_code": "Administratorcode der App"
         }
       },
       "reauth_confirm": {
         "title": "AHI Engine erneut authentifizieren",
-        "description": "Das geänderte Zertifikat prüfen und einen neuen Kopplungscode eingeben.",
+        "description": "Das geänderte Zertifikat prüfen und den Administratorcode der App eingeben.",
         "data": {
           "certificate_fingerprint": "SHA-256-Zertifikatsfingerabdruck",
-          "pairing_code": "Kopplungscode"
+          "pairing_code": "Administratorcode der App"
         }
-      }
       }
     },
     "error": {

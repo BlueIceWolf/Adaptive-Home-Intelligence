@@ -1,10 +1,8 @@
 import hashlib
 import json
-import shutil
 import sys
 import zipfile
 from pathlib import Path
-
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "dist"
@@ -12,8 +10,9 @@ OUTPUT = ROOT / "dist"
 
 def create_integration_package() -> tuple[Path, str]:
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    archive = OUTPUT / "adaptive_home_intelligence.zip"
     source = ROOT / "integration" / "custom_components" / "adaptive_home_intelligence"
+    manifest = json.loads((source / "manifest.json").read_text(encoding="utf-8"))
+    archive = OUTPUT / f"adaptive_home_intelligence-{manifest['version']}.zip"
     if archive.exists():
         archive.unlink()
     with zipfile.ZipFile(
@@ -22,15 +21,30 @@ def create_integration_package() -> tuple[Path, str]:
         compression=zipfile.ZIP_DEFLATED,
         compresslevel=9,
     ) as package:
-        for path in sorted(source.rglob("*")):
-            if path.is_file() and "__pycache__" not in path.parts:
-                package.write(
-                    path,
-                    f"custom_components/adaptive_home_intelligence/{path.relative_to(source)}",
-                )
+        files = [
+            (
+                path,
+                (
+                    "custom_components/adaptive_home_intelligence/"
+                    f"{path.relative_to(source).as_posix()}"
+                ),
+            )
+            for path in source.rglob("*")
+            if path.is_file()
+            and "__pycache__" not in path.parts
+            and path.suffix not in {".pyc", ".key", ".pem"}
+            and path.name not in {".env", ".DS_Store", "config.json", "pairings.json"}
+        ]
+        files.append((ROOT / "LICENSE", "LICENSE"))
+        for path, archive_path in sorted(files, key=lambda item: item[1]):
+            info = zipfile.ZipInfo(archive_path, date_time=(2020, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.create_system = 3
+            info.external_attr = 0o100644 << 16
+            package.writestr(info, path.read_bytes())
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-    (OUTPUT / "adaptive_home_intelligence.zip.sha256").write_text(
-        f"{digest}  adaptive_home_intelligence.zip\n",
+    (OUTPUT / f"{archive.name}.sha256").write_text(
+        f"{digest}  {archive.name}\n",
         encoding="utf-8",
     )
     return archive, digest

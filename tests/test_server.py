@@ -1,5 +1,6 @@
 import base64
 import json
+import time
 import unittest
 from http.client import HTTPConnection
 from threading import Thread
@@ -55,19 +56,20 @@ class ServerTests(unittest.TestCase):
         self.assertNotIn("access", serialized)
 
     def test_pairing_and_authenticated_protocol_request(self):
-        status, _ = self.request(
+        status, authorization = self.request(
             "POST",
             "/pairing/request",
             {},
             {"X-AHI-Pairing-Code": self.pairing_code},
         )
         self.assertEqual(status, 201)
+        pairing_code = authorization["pairing_code"]
         key = bytes(range(32))
         status, pending = self.request(
             "POST",
             "/pairing/enroll",
             {
-                "pairing_code": self.pairing_code,
+                "pairing_code": pairing_code,
                 "installation_id": "core-1",
                 "access_key": base64.b64encode(key).decode("ascii"),
             },
@@ -77,7 +79,7 @@ class ServerTests(unittest.TestCase):
             "POST",
             "/pairing/enroll",
             {
-                "pairing_code": self.pairing_code,
+                "pairing_code": pairing_code,
                 "installation_id": "core-1",
                 "access_key": base64.b64encode(key).decode("ascii"),
                 "transaction_id": pending["transaction_id"],
@@ -95,6 +97,15 @@ class ServerTests(unittest.TestCase):
         )
         self.assertEqual(status, 200)
         self.assertEqual(data["protocol"]["major"], 1)
+
+        status, data = self.request(
+            "POST",
+            "/pairing/request",
+            {},
+            {"X-AHI-Pairing-Code": self.pairing_code},
+        )
+        self.assertEqual(status, 403)
+        self.assertEqual(data["error"], "pairing_disabled")
 
     def test_protocol_rejects_missing_credentials(self):
         status, data = self.request("GET", "/protocol")
@@ -126,20 +137,43 @@ class ServerTests(unittest.TestCase):
         status, _ = self.request("POST", "/pairing/request", {})
         self.assertEqual(status, 401)
 
+    def test_pairing_request_rate_limits_failed_admin_codes(self):
+        for _ in range(3):
+            status, data = self.request(
+                "POST",
+                "/pairing/request",
+                {},
+                {"X-AHI-Pairing-Code": "incorrect"},
+            )
+            self.assertEqual(status, 401)
+            self.assertEqual(
+                data["error"], "pairing_admin_authorization_required"
+            )
+
+        status, data = self.request(
+            "POST",
+            "/pairing/request",
+            {},
+            {"X-AHI-Pairing-Code": self.pairing_code},
+        )
+        self.assertEqual(status, 429)
+        self.assertEqual(data["error"], "pairing_rate_limited")
+
     def test_rotation_is_staged_and_repeatable(self):
-        status, _ = self.request(
+        status, authorization = self.request(
             "POST",
             "/pairing/request",
             {},
             {"X-AHI-Pairing-Code": self.pairing_code},
         )
         self.assertEqual(status, 201)
+        pairing_code = authorization["pairing_code"]
         old_key = bytes(range(32))
         status, enrollment = self.request(
             "POST",
             "/pairing/enroll",
             {
-                "pairing_code": self.pairing_code,
+                "pairing_code": pairing_code,
                 "installation_id": "core-1",
                 "access_key": base64.b64encode(old_key).decode("ascii"),
             },
@@ -149,7 +183,7 @@ class ServerTests(unittest.TestCase):
             "POST",
             "/pairing/enroll",
             {
-                "pairing_code": self.pairing_code,
+                "pairing_code": pairing_code,
                 "installation_id": "core-1",
                 "access_key": base64.b64encode(old_key).decode("ascii"),
                 "transaction_id": enrollment["transaction_id"],
@@ -157,12 +191,23 @@ class ServerTests(unittest.TestCase):
         )
         self.assertEqual(status, 200)
 
+        self.server.pairing_codes_enabled = True
+        self.server.pairing_enabled_until = time.time() + 300
+        status, authorization = self.request(
+            "POST",
+            "/pairing/request",
+            {},
+            {"X-AHI-Pairing-Code": self.pairing_code},
+        )
+        self.assertEqual(status, 201)
+        rotation_code = authorization["pairing_code"]
+
         new_key = bytes(reversed(range(32)))
         status, pending = self.request(
             "POST",
             "/pairing/rotate",
             {
-                "pairing_code": self.pairing_code,
+                "pairing_code": rotation_code,
                 "access_key": base64.b64encode(new_key).decode("ascii"),
             },
             {
@@ -187,7 +232,7 @@ class ServerTests(unittest.TestCase):
             "POST",
             "/pairing/rotate",
             {
-                "pairing_code": self.pairing_code,
+                "pairing_code": rotation_code,
                 "access_key": base64.b64encode(new_key).decode("ascii"),
                 "transaction_id": transaction_id,
             },
@@ -197,6 +242,15 @@ class ServerTests(unittest.TestCase):
             },
         )
         self.assertEqual(status, 200)
+
+        status, data = self.request(
+            "POST",
+            "/pairing/request",
+            {},
+            {"X-AHI-Pairing-Code": self.pairing_code},
+        )
+        self.assertEqual(status, 403)
+        self.assertEqual(data["error"], "pairing_disabled")
 
         status, _ = self.request(
             "GET",
@@ -222,7 +276,7 @@ class ServerTests(unittest.TestCase):
             "POST",
             "/pairing/rotate",
             {
-                "pairing_code": self.pairing_code,
+                "pairing_code": rotation_code,
                 "access_key": base64.b64encode(new_key).decode("ascii"),
                 "transaction_id": transaction_id,
             },

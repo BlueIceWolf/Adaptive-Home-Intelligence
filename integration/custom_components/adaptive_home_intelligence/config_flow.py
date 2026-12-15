@@ -43,6 +43,96 @@ class AHIConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     def __init__(self) -> None:
         self.discovery_url: str | None = None
         self.discovery_fingerprint: str | None = None
+        self.discovery_engine_id: str | None = None
+
+    def _find_configured_entry(self, engine_id: str) -> config_entries.ConfigEntry | None:
+        unique_id = f"engine:{engine_id}"
+        return next(
+            (
+                entry
+                for entry in self._async_current_entries()
+                if entry.unique_id == unique_id
+                or entry.data.get(CONF_ENGINE_ID) == engine_id
+            ),
+            None,
+        )
+
+    async def _async_refresh_existing_entry(
+        self,
+        entry: config_entries.ConfigEntry,
+        url: str,
+        engine_id: str,
+    ) -> bool:
+        try:
+            fingerprint = bytes.fromhex(
+                normalize_fingerprint(
+                    str(entry.data[CONF_CERTIFICATE_FINGERPRINT])
+                )
+            )
+            async with async_get_clientsession(self.hass).get(
+                f"{url}/protocol",
+                headers={
+                    "X-AHI-Installation-ID": str(
+                        entry.data[CONF_INSTALLATION_ID]
+                    ),
+                    "X-AHI-Access-Key": str(entry.data[CONF_ACCESS_KEY]),
+                },
+                timeout=aiohttp.ClientTimeout(total=10),
+                ssl=aiohttp.Fingerprint(fingerprint),
+                allow_redirects=False,
+            ) as response:
+                if response.status != 200:
+                    return False
+                protocol = await response.json()
+        except (aiohttp.ClientError, KeyError, TimeoutError, ValueError):
+            return False
+
+        protocol_info = protocol.get("protocol") if isinstance(protocol, dict) else None
+        return not (
+            not isinstance(protocol, dict)
+            or protocol.get("engine_id") != engine_id
+            or not isinstance(protocol_info, dict)
+            or protocol_info.get("major") != 1
+        )
+
+    async def _async_handle_discovery(
+        self, url: str, engine_id: str
+    ) -> FlowResult:
+        self.discovery_url = url
+        self.discovery_engine_id = engine_id
+        existing = self._find_configured_entry(engine_id)
+        if existing is not None:
+            if await self._async_refresh_existing_entry(existing, url, engine_id):
+                await self.async_set_unique_id(f"engine:{engine_id}")
+                self._abort_if_unique_id_configured(
+                    updates={CONF_URL: url}
+                )
+            return self.async_abort(reason="already_configured")
+        return await self.async_step_confirm()
+
+    async def _async_request_pairing_code(
+        self,
+        session: aiohttp.ClientSession,
+        url: str,
+        admin_code: str,
+        fingerprint: bytes,
+        timeout: aiohttp.ClientTimeout,
+    ) -> str:
+        async with session.post(
+            f"{url}/pairing/request",
+            json={},
+            headers={"X-AHI-Pairing-Code": admin_code},
+            timeout=timeout,
+            ssl=aiohttp.Fingerprint(fingerprint),
+            allow_redirects=False,
+        ) as response:
+            if response.status != 201:
+                raise aiohttp.ClientError("Pairing authorization was rejected")
+            data = await response.json()
+            pairing_code = data.get("pairing_code") if isinstance(data, dict) else None
+            if not isinstance(pairing_code, str) or len(pairing_code) != 32:
+                raise aiohttp.ClientError("Invalid pairing authorization response")
+            return pairing_code
 
     async def async_step_hassio(
         self, discovery_info: Any
@@ -51,15 +141,23 @@ class AHIConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         host = config.get("host") if isinstance(config, dict) else None
         port = config.get("port", 8443) if isinstance(config, dict) else 8443
         engine_id = config.get("engine_id") if isinstance(config, dict) else None
-        if not isinstance(host, str) or not isinstance(port, int):
+        if (
+            not isinstance(host, str)
+            or not host
+            or not isinstance(port, int)
+            or isinstance(port, bool)
+            or not 1 <= port <= 65535
+            or not isinstance(engine_id, str)
+            or not engine_id
+            or len(engine_id) > 128
+        ):
             return self.async_abort(reason="invalid_discovery")
-        url = validate_https_url(f"https://{host}:{port}")
-        if isinstance(engine_id, str) and engine_id:
-            await self.async_set_unique_id(f"engine:{engine_id}")
-            self._abort_if_unique_id_configured(updates={CONF_URL: url})
-        self.discovery_url = url
+        try:
+            url = validate_https_url(f"https://{host}:{port}")
+        except ValueError:
+            return self.async_abort(reason="invalid_discovery")
         self.discovery_fingerprint = None
-        return await self.async_step_confirm()
+        return await self._async_handle_discovery(url, engine_id)
 
     async def async_step_reauth(
         self, entry_data: dict[str, Any]
@@ -86,10 +184,17 @@ class AHIConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             fingerprint_bytes = bytes.fromhex(fingerprint)
             session = async_get_clientsession(self.hass)
             timeout = aiohttp.ClientTimeout(total=10)
+            pairing_code = await self._async_request_pairing_code(
+                session,
+                url,
+                str(user_input[CONF_PAIRING_CODE]),
+                fingerprint_bytes,
+                timeout,
+            )
             async with session.post(
                 f"{url}/pairing/rotate",
                 json={
-                    "pairing_code": str(user_input[CONF_PAIRING_CODE]),
+                    "pairing_code": pairing_code,
                     "access_key": access_key_text,
                 },
                 headers={
@@ -120,7 +225,7 @@ class AHIConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 if not isinstance(transaction_id, str):
                     return self.async_abort(reason="unknown")
             confirm_payload = {
-                "pairing_code": str(user_input[CONF_PAIRING_CODE]),
+                "pairing_code": pairing_code,
                 "access_key": access_key_text,
                 "transaction_id": transaction_id,
             }
@@ -184,16 +289,28 @@ class AHIConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         host = getattr(discovery_info, "host", None)
         port = getattr(discovery_info, "port", 8443)
         properties = getattr(discovery_info, "properties", {}) or {}
-        engine_id = properties.get("engine_id") if isinstance(properties, dict) else None
+        engine_id = None
+        if isinstance(properties, dict):
+            engine_id = properties.get("engine_id")
+            if engine_id is None:
+                engine_id = properties.get(b"engine_id")
         if not isinstance(host, str):
             return self.async_abort(reason="invalid_discovery")
-        url = validate_https_url(f"https://{host}:{port}")
-        if isinstance(engine_id, str) and engine_id:
-            await self.async_set_unique_id(f"engine:{engine_id}")
-            self._abort_if_unique_id_configured(updates={CONF_URL: url})
-        self.discovery_url = url
+        if isinstance(engine_id, bytes):
+            try:
+                engine_id = engine_id.decode("utf-8")
+            except UnicodeDecodeError:
+                return self.async_abort(reason="invalid_discovery")
+        if not isinstance(engine_id, str) or not engine_id or len(engine_id) > 128:
+            return self.async_abort(reason="invalid_discovery")
+        if not isinstance(port, int) or isinstance(port, bool) or not 1 <= port <= 65535:
+            return self.async_abort(reason="invalid_discovery")
+        try:
+            url = validate_https_url(f"https://{host}:{port}")
+        except ValueError:
+            return self.async_abort(reason="invalid_discovery")
         self.discovery_fingerprint = None
-        return await self.async_step_confirm()
+        return await self._async_handle_discovery(url, engine_id)
 
     async def async_step_confirm(
         self, user_input: dict[str, Any] | None = None
@@ -227,7 +344,7 @@ class AHIConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         )
         pairing_code = str(user_input[CONF_PAIRING_CODE])
         if not pairing_code:
-            raise ValueError("Pairing code is required")
+            raise ValueError("Administrator authorization code is required")
 
         timeout = aiohttp.ClientTimeout(total=10)
         fingerprint_bytes = bytes.fromhex(fingerprint)
@@ -253,6 +370,27 @@ class AHIConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             engine_id = health.get("engine_id")
             if not isinstance(engine_id, str) or not engine_id:
                 raise aiohttp.ClientError("Invalid Engine identity")
+            if (
+                self.discovery_engine_id is not None
+                and engine_id != self.discovery_engine_id
+            ):
+                raise aiohttp.ClientError("Discovered Engine identity did not match")
+        await self.async_set_unique_id(f"engine:{engine_id}")
+        existing = self._find_configured_entry(engine_id)
+        if existing is not None:
+            if await self._async_refresh_existing_entry(existing, url, engine_id):
+                self._abort_if_unique_id_configured(
+                    updates={CONF_URL: url}
+                )
+            return self.async_abort(reason="already_configured")
+        self._abort_if_unique_id_configured()
+        pairing_code = await self._async_request_pairing_code(
+            session,
+            url,
+            pairing_code,
+            fingerprint_bytes,
+            timeout,
+        )
         installation_id = str(uuid.uuid4())
         access_key = secrets.token_bytes(32)
         access_key_text = base64.b64encode(access_key).decode("ascii")
@@ -285,35 +423,33 @@ class AHIConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         ) as response:
             if response.status != 200:
                 raise aiohttp.ClientError("Pairing confirmation failed")
-            try:
-                async with session.get(
-                    f"{url}/protocol",
-                    headers={
-                        "X-AHI-Installation-ID": installation_id,
-                        "X-AHI-Access-Key": access_key_text,
-                    },
-                    timeout=timeout,
-                    ssl=aiohttp.Fingerprint(fingerprint_bytes),
-                    allow_redirects=False,
-                ) as verified:
-                    if verified.status != 200:
-                        raise aiohttp.ClientError("Authentication verification failed")
-                    protocol = await verified.json()
-                    if (
-                        not isinstance(protocol, dict)
-                        or protocol.get("engine_id") != engine_id
-                        or protocol.get("protocol", {}).get("major") != 1
-                        or not isinstance(protocol.get("capabilities"), list)
-                    ):
-                        raise aiohttp.ClientError("Engine verification failed")
+            async with session.get(
+                f"{url}/protocol",
+                headers={
+                    "X-AHI-Installation-ID": installation_id,
+                    "X-AHI-Access-Key": access_key_text,
+                },
+                timeout=timeout,
+                ssl=aiohttp.Fingerprint(fingerprint_bytes),
+                allow_redirects=False,
+            ) as verified:
+                if verified.status != 200:
+                    raise aiohttp.ClientError("Authentication verification failed")
+                protocol = await verified.json()
+                protocol_info = (
+                    protocol.get("protocol")
+                    if isinstance(protocol, dict)
+                    else None
+                )
+                if (
+                    not isinstance(protocol, dict)
+                    or protocol.get("engine_id") != engine_id
+                    or not isinstance(protocol_info, dict)
+                    or protocol_info.get("major") != 1
+                    or not isinstance(protocol.get("capabilities"), list)
+                ):
+                    raise aiohttp.ClientError("Engine verification failed")
 
-        await self.async_set_unique_id(f"engine:{engine_id}")
-        self._abort_if_unique_id_configured(
-            updates={
-                CONF_URL: url,
-                CONF_CERTIFICATE_FINGERPRINT: fingerprint,
-            }
-        )
         return self.async_create_entry(
             title="AHI Engine",
             data={

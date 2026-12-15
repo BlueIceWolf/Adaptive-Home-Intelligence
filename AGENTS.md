@@ -18,7 +18,7 @@ These rules apply throughout the repository.
 
 ## Core and Engine
 
-- Keep both components and the versioned protocol in this repository. Core is the sole HA bridge and authority for actions; Engine has no HA or Supervisor credentials.
+- Keep both components and the versioned protocol in this repository. Core is the sole HA bridge and authority for actions; Engine has no Home Assistant API credentials. In HA OS, the Supervisor provides a token used only for documented app-info and discovery endpoints.
 - Follow docs/protocol-security.md. Never disable certificate validation, expose unauthenticated control endpoints, or grant broad host privileges for convenience.
 - Maintain separate component versions and protocol compatibility tests. Do not publish a release until the packaging, upgrade, pairing and disconnection paths have been verified.
 

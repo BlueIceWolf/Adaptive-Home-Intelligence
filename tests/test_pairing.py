@@ -12,7 +12,7 @@ class PairingTests(unittest.TestCase):
         code, _ = store.create_pairing()
         key = bytes(range(32))
         transaction = store.prepare_enrollment(code, "core-1", key)
-        self.assertIsNotNone(transaction)
+        assert transaction is not None
         self.assertFalse(store.authenticate("core-1", key))
         self.assertTrue(store.store_pending_key(transaction, key))
         self.assertTrue(store.authenticate("core-1", key))
@@ -85,6 +85,41 @@ class PairingTests(unittest.TestCase):
 
             restarted = PairingStore(path)
             self.assertTrue(restarted.authenticate("core-1", key))
+
+    def test_pending_enrollment_survives_restart(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "pairings.json"
+            store = PairingStore(path)
+            code, _ = store.create_pairing()
+            key = bytes(range(32))
+            transaction = store.prepare_enrollment(code, "core-1", key)
+            self.assertIsNotNone(transaction)
+
+            restarted = PairingStore(path)
+            self.assertTrue(restarted.store_pending_key(transaction, key))
+            self.assertTrue(restarted.authenticate("core-1", key))
+
+    def test_pending_rotation_survives_restart(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "pairings.json"
+            store = PairingStore(path)
+            code, _ = store.create_pairing()
+            old_key = bytes(range(32))
+            new_key = bytes(reversed(range(32)))
+            self.assertTrue(store.consume_pairing(code, "core-1", old_key))
+            code, _ = store.create_pairing()
+            transaction = store.rotate_key_with_pairing(
+                code, "core-1", old_key, new_key
+            )
+            assert transaction is not None
+
+            restarted = PairingStore(path)
+            self.assertTrue(
+                restarted.confirm_rotation(
+                    transaction, "core-1", old_key, new_key
+                )
+            )
+            self.assertTrue(restarted.authenticate("core-1", new_key))
 
 
 def base64_key(key: bytes) -> str:

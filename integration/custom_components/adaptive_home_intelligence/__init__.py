@@ -19,13 +19,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if entry.version == 1:
         engine_id = entry.data.get(CONF_ENGINE_ID)
-        if isinstance(engine_id, str) and engine_id:
-            hass.config_entries.async_update_entry(
-                entry,
-                version=2,
-                unique_id=f"engine:{engine_id}",
-            )
-            return True
+        unique_id = (
+            f"engine:{engine_id}"
+            if isinstance(engine_id, str) and engine_id
+            else entry.unique_id
+        )
+        hass.config_entries.async_update_entry(
+            entry,
+            version=2,
+            unique_id=unique_id,
+        )
     return True
 
 

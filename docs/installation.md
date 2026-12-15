@@ -1,44 +1,44 @@
 # Installation
 
-This alpha version is suitable for local verification only. HA OS installation and end-to-end pairing have not been verified in this environment.
+This is an alpha development branch, not a released installation. Core and Engine are version `0.1.0-alpha.1`; Home Assistant Core `2026.10.4` or newer is required. The branch has not been merged into `main`, and `ghcr.io/blueicewolf/ahi-engine:0.1.0-alpha.1` has not been published. The normal HA OS app repository installation is therefore not currently available. HA OS installation and end-to-end pairing have not been verified in this environment.
 
 ## Home Assistant OS
 
-1. Add this repository as an app repository:
-   `https://github.com/BlueIceWolf/Adaptive-Home-Intelligence`
-2. Install **AHI Engine** and start it.
-3. In the app configuration, enable `pairing_enabled` and set a temporary `pairing_code`. The pairing window ends five minutes after the app starts.
-4. Restarting the app is not required after a successful pairing.
-5. Disable `pairing_enabled` and clear `pairing_code` after pairing.
-6. Install the Core integration by copying `integration/custom_components/adaptive_home_intelligence` into `/config/custom_components/`.
-7. Restart Home Assistant.
-8. Add **Adaptive Home Intelligence** from Settings > Devices & services.
-9. Confirm the discovered app or enter the HTTPS URL.
-10. Enter the temporary pairing code and the SHA-256 certificate fingerprint.
-11. The integration generates and stores the permanent key automatically.
+When the matching app image and repository branch are available, install **AHI Engine**, enable `pairing_enabled`, and start the app. In the administrator-only app logs, copy the five-minute pairing code and SHA-256 certificate fingerprint into the Core setup flow after confirming the discovered Engine. Core generates and stores the permanent key automatically. Pairing closes after successful setup; disable the option before restarting the app to avoid opening another window. Until then, follow [the acceptance checklist](acceptance-test.md) only on a test HA OS installation; this workflow is not verified.
 
 The app uses Supervisor discovery with the `adaptive_home_intelligence` service. Discovery only locates the app; identity and certificates are checked afterward.
 
-## Standalone Docker
+## Install Core from the ZIP
+
+The manually built integration archive is named `adaptive_home_intelligence-0.1.0-alpha.1.zip`. Extract its contents into the Home Assistant configuration directory (`/config`), preserving the archive's `custom_components/adaptive_home_intelligence/` path. The manifest must end up at `/config/custom_components/adaptive_home_intelligence/manifest.json`; then restart Home Assistant Core. The ZIP is a development artifact, not currently published for normal installation.
+
+## Standalone Docker (local development only)
 
 ```powershell
 docker compose up --build
 ```
 
-The default Compose binding is loopback-only on `127.0.0.1:8443`. Engine data persists in the `ahi-engine-data` volume.
+The default Compose binding is loopback-only on `127.0.0.1:8443`. Engine data persists in the `ahi-engine-data` volume. Use Home Assistant Core `2026.10.4` or newer.
 
-Set `AHI_PAIRING_ENABLED=true` and `AHI_PAIRING_CODE=<temporary-code>` for the Engine container only when pairing is being performed. The window expires after five minutes. Container startup does not publish pairing secrets.
-
-Use the generated certificate fingerprint to configure Core:
+In PowerShell, opt into one pairing window with:
 
 ```powershell
-openssl x509 -in server.crt -noout -fingerprint -sha256
+$env:AHI_PAIRING_ENABLED = "true"
+docker compose up --build -d
+docker compose logs ahi-engine
 ```
+
+If no `AHI_PAIRING_CODE` is set, the Engine generates a temporary code and writes it and the certificate fingerprint to the container logs. The window expires after five minutes and closes after successful enrollment. Logs are sensitive while pairing is active; do not share them. After setup, run `$env:AHI_PAIRING_ENABLED = "false"` and `docker compose up --force-recreate -d` to keep a restart from opening another window.
+
+Use the fingerprint printed in the container logs to configure Core. Do not disable certificate validation.
 
 ## Troubleshooting
 
-- **Engine not found:** verify the app is running and use manual HTTPS configuration.
-- **Pairing expired:** enable pairing again and set a new temporary code.
+- **App not visible:** the development branch is not merged and the image is not published; install only from a deliberately prepared test repository.
+- **Image unavailable:** build locally from the repository root or wait for an explicitly reviewed publication.
+- **Container starts unsuccessfully:** inspect container logs and confirm `/data` is a writable persistent volume.
+- **Engine not found:** verify the app is running and check Supervisor/Zeroconf discovery; manual HTTPS configuration still requires a verified fingerprint.
+- **Pairing expired:** restart with pairing enabled to create a fresh five-minute administrator code; disable pairing again after setup.
 - **Certificate changed:** explicit re-verification is required; update the fingerprint only after confirming the new certificate.
 - **Key invalid or revoked:** perform reauthentication and a new authorized pairing.
 - **Protocol incompatible:** use matching Core and Engine component versions.

@@ -12,5 +12,6 @@
 - Establish component directories, initial health contract and manual-only verification workflow.
 - Implement the shared Engine HTTPS service, persistent credential hashes, pairing lifecycle, Docker packaging and the native Core foundation.
 - Harden pairing to opt-in, add staged enrollment and key rotation, enforce HTTPS URL validation, persist Engine identity and certificates, and add secure status entities.
+- Correct Supervisor discovery ordering and response parsing, align the Engine image entrypoint, and prepare deterministic integration packaging and local verification.
 
 No software release has been published.
