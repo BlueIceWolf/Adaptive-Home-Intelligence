@@ -23,3 +23,6 @@ These rules apply throughout the repository.
 - Maintain separate component versions and protocol compatibility tests. Do not publish a release until the packaging, upgrade, pairing and disconnection paths have been verified.
 
 - Discover Engine automatically where supported and enroll credentials from Core after authenticated bootstrap and administrator confirmation. Never require users to copy permanent tokens or treat discovery alone as authentication.
+
+- During initial development, GitHub Actions must use workflow_dispatch only. No automatic runs on pushes, pull requests, schedules or tags. Batch related changes and run local checks where possible.
+- Keep component source in integration/, apps/ and engine/. Use root-context image builds and distribution packages where needed. Learn only from authorized available sensors, with explicit opt-in for personal patterns.

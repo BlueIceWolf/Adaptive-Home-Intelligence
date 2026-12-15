@@ -4,7 +4,7 @@ AHI is a monorepo with a native Home Assistant integration (Core) and a separate
 
 ## Repository layout
 
-- custom_components/adaptive_home_intelligence/: Core, config flows, entity discovery, scoped context, policy, approvals, execution and diagnostics.
+- integration/custom_components/adaptive_home_intelligence/: Core, config flows, entity discovery, scoped context, policy, approvals, execution and diagnostics.
 - apps/ahi_engine/: Supervisor app packaging, configuration and container build.
 - engine/: standalone service, provider adapters, scheduling, statistics, memory and specialist agents.
 - protocol/: versioned wire schemas and compatibility fixtures.
@@ -35,3 +35,5 @@ Use bounded concurrency, event coalescing, timeouts, retry limits, cancellation 
 ## Releases
 
 Core and Engine use independent SemVer versions; wire protocol has its own major/minor version. Use component-specific tags (core/vX.Y.Z, engine/vX.Y.Z) and a tested compatibility matrix. Before enabling HACS releases, verify its tag selection behavior; if needed use a coordinated repository release with separate component versions in metadata. No release without actual install and upgrade checks.
+
+See [development and verification](development.md) for build layout, manual CI and dynamic learning requirements.

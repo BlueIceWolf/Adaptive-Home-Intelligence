@@ -1,0 +1,29 @@
+name: Verification
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verification-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Compile Python sources
+        run: python -m compileall -q engine tests
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Validate JSON syntax
+        run: python -m json.tool protocol/health.schema.json > /dev/null

@@ -9,4 +9,6 @@
 
 - Specify automatic Engine discovery and Core-generated credential enrollment with authenticated bootstrap and recovery.
 
+- Establish component directories, initial health contract and manual-only verification workflow.
+
 No software release has been published.
