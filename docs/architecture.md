@@ -16,6 +16,10 @@ The app and standalone container use the same Engine implementation. No duplicat
 
 Engine has no Home Assistant token, Supervisor API access, direct HA WebSocket access, Docker socket or access to HA configuration. It cannot call HA services directly. Core initiates authenticated connections to Engine; no inbound HA callback endpoint is required. Engine returns proposals, never commands that bypass policy. See [protocol security](protocol-security.md).
 
+## First-run setup
+
+Core discovers the local Engine app, verifies its identity through an authenticated bootstrap, generates a unique credential and enrolls it automatically. The administrator confirms the intended instance; manual entry of the permanent credential is not required. Use the secure fallback described in the protocol security document if automatic bootstrap cannot be verified.
+
 ## Decision pipeline
 
 Core selects authorized entities and minimizes context -> Engine analyzes and proposes -> Core independently validates policy -> approval if required -> Core executes a narrowly typed action -> verifies outcome -> returns scoped feedback.
