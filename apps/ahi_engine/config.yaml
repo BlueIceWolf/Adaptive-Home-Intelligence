@@ -8,7 +8,7 @@ arch:
   - aarch64
 init: false
 homeassistant_api: false
-hassio_api: false
+hassio_api: true
 host_network: false
 privileged: []
 ports:
@@ -16,12 +16,15 @@ ports:
 ports_description:
   8443/tcp: "AHI Engine HTTPS API"
 map:
-  - data:rw
+  - type: data
+    read_only: false
 options:
   port: 8443
   pairing_enabled: false
+  pairing_code: ""
 schema:
   port: "port"
   pairing_enabled: "bool"
+  pairing_code: "str"
 discovery:
-  - "ahi"
+  - "adaptive_home_intelligence"

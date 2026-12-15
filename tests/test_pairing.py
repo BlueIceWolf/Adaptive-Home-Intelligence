@@ -24,13 +24,18 @@ class PairingTests(unittest.TestCase):
         new_key = bytes(reversed(range(32)))
         self.assertTrue(store.consume_pairing(old_code, "core-1", old_key))
         rotation_code, _ = store.create_pairing()
+        transaction_id = store.rotate_key_with_pairing(
+            rotation_code, "core-1", old_key, new_key
+        )
+        self.assertIsNotNone(transaction_id)
         self.assertTrue(
-            store.rotate_key_with_pairing(
-                rotation_code, "core-1", old_key, new_key
+            store.confirm_rotation(
+                transaction_id, "core-1", old_key, new_key
             )
         )
         self.assertFalse(store.authenticate("core-1", old_key))
         self.assertTrue(store.authenticate("core-1", new_key))
+
     def test_successful_pairing_and_authentication(self):
         store = PairingStore()
         code, _ = store.create_pairing()

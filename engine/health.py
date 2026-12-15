@@ -5,9 +5,12 @@ PROTOCOL_MAJOR = 1
 PROTOCOL_MINOR = 0
 
 
-def health_response() -> dict[str, object]:
-    return {
+def health_response(engine_id: str | None = None) -> dict[str, object]:
+    response: dict[str, object] = {
         "status": "ok",
         "engine_version": ENGINE_VERSION,
         "protocol": {"major": PROTOCOL_MAJOR, "minor": PROTOCOL_MINOR},
     }
+    if engine_id is not None:
+        response["engine_id"] = engine_id
+    return response

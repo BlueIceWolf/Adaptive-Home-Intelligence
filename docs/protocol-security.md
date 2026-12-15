@@ -20,7 +20,7 @@ The administrator selects the discovered instance and confirms pairing once in H
 
 After verifying TLS 1.3 and the Engine identity, Core generates a unique 256-bit credential using the operating system CSPRNG. Core enrolls that credential over the authenticated, encrypted bootstrap session. Engine atomically consumes the enrollment secret and stores only a cryptographic digest associated with the Core installation ID and permitted protocol operations. Core stores the credential in restricted HA config-entry storage after successful verification. Neither user nor administrator needs to manually copy the permanent credential into either component. The enrollment secret must have at least 128 bits of randomness, expire within five minutes and be rate-limited.
 
-Use a staged enrollment transaction with bounded expiry and idempotent retry to recover from interruption between Engine enrollment and Core persistence. Verify authentication and protocol compatibility before marking setup complete. A failed enrollment must not leave an indefinitely valid orphan credential. Existing pairings must not be overwritten by discovery or restart. Reconnect automatically using persisted credentials; re-enrollment requires explicit administrator approval. Support revocation, rotation and explicit reset on both sides. Never expose credentials in URLs, discovery advertisements, entity attributes, model prompts, logs or diagnostic exports. Protect backups; do not claim HA config storage is encrypted at rest.
+Use staged enrollment and rotation transactions with bounded expiry and idempotent retry to recover from interruption between Engine state changes and Core persistence. Verify authentication and protocol compatibility before marking setup complete. A failed enrollment or rotation must not leave an indefinitely valid orphan credential. Existing pairings must not be overwritten by discovery or restart. Reconnect automatically using persisted credentials; re-enrollment and rotation require explicit administrator approval. Support revocation and explicit reset on both sides. Never expose credentials in URLs, discovery advertisements, entity attributes, model prompts, logs or diagnostic exports. Protect backups; do not claim HA config storage is encrypted at rest.
 
 ## Protocol
 
@@ -30,7 +30,7 @@ Core submits only explicitly permitted snapshots and events, with scoped identif
 
 ## Isolation
 
-Engine app runs without privileged mode, host networking, host PID namespace, Docker socket, HA config mounts, Supervisor API or HA API access. Run as a non-root service where supported; minimize capabilities, writable paths and resource usage. Do not mount other apps' data. Only the Core knows how to execute HA actions. Engine credentials must not grant access to HA itself. Cloud providers receive only explicitly approved minimized context.
+Engine app runs without privileged mode, host networking, host PID namespace, Docker socket, HA config mounts or HA API access. Its narrowly scoped Supervisor API access is used only to register and remove discovery metadata, not to control Home Assistant or other apps. Run as a non-root service where supported; minimize capabilities, writable paths and resource usage. Do not mount other apps' data. Only the Core knows how to execute HA actions. Engine credentials must not grant access to HA itself. Cloud providers receive only explicitly approved minimized context.
 
 ## Release gates
 

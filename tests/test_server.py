@@ -11,10 +11,12 @@ from engine.server import EngineServer
 class ServerTests(unittest.TestCase):
     def setUp(self) -> None:
         self.store = PairingStore()
+        self.pairing_code = "A" * 32
         self.server = EngineServer(
             ("127.0.0.1", 0),
             self.store,
             pairing_codes_enabled=True,
+            pairing_admin_code=self.pairing_code,
         )
         self.thread = Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
@@ -53,14 +55,19 @@ class ServerTests(unittest.TestCase):
         self.assertNotIn("access", serialized)
 
     def test_pairing_and_authenticated_protocol_request(self):
-        status, pairing = self.request("POST", "/pairing/request", {})
+        status, _ = self.request(
+            "POST",
+            "/pairing/request",
+            {},
+            {"X-AHI-Pairing-Code": self.pairing_code},
+        )
         self.assertEqual(status, 201)
         key = bytes(range(32))
         status, pending = self.request(
             "POST",
             "/pairing/enroll",
             {
-                "pairing_code": pairing["pairing_code"],
+                "pairing_code": self.pairing_code,
                 "installation_id": "core-1",
                 "access_key": base64.b64encode(key).decode("ascii"),
             },
@@ -70,7 +77,7 @@ class ServerTests(unittest.TestCase):
             "POST",
             "/pairing/enroll",
             {
-                "pairing_code": pairing["pairing_code"],
+                "pairing_code": self.pairing_code,
                 "installation_id": "core-1",
                 "access_key": base64.b64encode(key).decode("ascii"),
                 "transaction_id": pending["transaction_id"],
@@ -114,6 +121,117 @@ class ServerTests(unittest.TestCase):
             server.shutdown()
             server.server_close()
             thread.join(timeout=2)
+
+    def test_pairing_request_requires_admin_code(self):
+        status, _ = self.request("POST", "/pairing/request", {})
+        self.assertEqual(status, 401)
+
+    def test_rotation_is_staged_and_repeatable(self):
+        status, _ = self.request(
+            "POST",
+            "/pairing/request",
+            {},
+            {"X-AHI-Pairing-Code": self.pairing_code},
+        )
+        self.assertEqual(status, 201)
+        old_key = bytes(range(32))
+        status, enrollment = self.request(
+            "POST",
+            "/pairing/enroll",
+            {
+                "pairing_code": self.pairing_code,
+                "installation_id": "core-1",
+                "access_key": base64.b64encode(old_key).decode("ascii"),
+            },
+        )
+        self.assertEqual(status, 202)
+        status, _ = self.request(
+            "POST",
+            "/pairing/enroll",
+            {
+                "pairing_code": self.pairing_code,
+                "installation_id": "core-1",
+                "access_key": base64.b64encode(old_key).decode("ascii"),
+                "transaction_id": enrollment["transaction_id"],
+            },
+        )
+        self.assertEqual(status, 200)
+
+        new_key = bytes(reversed(range(32)))
+        status, pending = self.request(
+            "POST",
+            "/pairing/rotate",
+            {
+                "pairing_code": self.pairing_code,
+                "access_key": base64.b64encode(new_key).decode("ascii"),
+            },
+            {
+                "X-AHI-Installation-ID": "core-1",
+                "X-AHI-Access-Key": base64.b64encode(old_key).decode("ascii"),
+            },
+        )
+        self.assertEqual(status, 202)
+        transaction_id = pending["transaction_id"]
+
+        status, _ = self.request(
+            "GET",
+            "/protocol",
+            headers={
+                "X-AHI-Installation-ID": "core-1",
+                "X-AHI-Access-Key": base64.b64encode(old_key).decode("ascii"),
+            },
+        )
+        self.assertEqual(status, 200)
+
+        status, _ = self.request(
+            "POST",
+            "/pairing/rotate",
+            {
+                "pairing_code": self.pairing_code,
+                "access_key": base64.b64encode(new_key).decode("ascii"),
+                "transaction_id": transaction_id,
+            },
+            {
+                "X-AHI-Installation-ID": "core-1",
+                "X-AHI-Access-Key": base64.b64encode(old_key).decode("ascii"),
+            },
+        )
+        self.assertEqual(status, 200)
+
+        status, _ = self.request(
+            "GET",
+            "/protocol",
+            headers={
+                "X-AHI-Installation-ID": "core-1",
+                "X-AHI-Access-Key": base64.b64encode(old_key).decode("ascii"),
+            },
+        )
+        self.assertEqual(status, 401)
+
+        status, _ = self.request(
+            "GET",
+            "/protocol",
+            headers={
+                "X-AHI-Installation-ID": "core-1",
+                "X-AHI-Access-Key": base64.b64encode(new_key).decode("ascii"),
+            },
+        )
+        self.assertEqual(status, 200)
+
+        status, _ = self.request(
+            "POST",
+            "/pairing/rotate",
+            {
+                "pairing_code": self.pairing_code,
+                "access_key": base64.b64encode(new_key).decode("ascii"),
+                "transaction_id": transaction_id,
+            },
+            {
+                "X-AHI-Installation-ID": "core-1",
+                "X-AHI-Access-Key": base64.b64encode(old_key).decode("ascii"),
+            },
+        )
+        self.assertEqual(status, 200)
 
     def test_oversized_requests_are_rejected(self):
         status, data = self.request(

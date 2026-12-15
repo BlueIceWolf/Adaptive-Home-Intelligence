@@ -1,7 +1,7 @@
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
-from .const import DOMAIN
+from .const import CONF_ENGINE_ID, DOMAIN
 from .coordinator import AHIDataUpdateCoordinator
 
 
@@ -13,6 +13,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         entry, ["binary_sensor", "sensor"]
     )
     entry.async_on_unload(entry.add_update_listener(async_reload_entry))
+    return True
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    if entry.version == 1:
+        engine_id = entry.data.get(CONF_ENGINE_ID)
+        if isinstance(engine_id, str) and engine_id:
+            hass.config_entries.async_update_entry(
+                entry,
+                version=2,
+                unique_id=f"engine:{engine_id}",
+            )
+            return True
     return True
 
 

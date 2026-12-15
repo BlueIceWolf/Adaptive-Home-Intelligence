@@ -4,6 +4,7 @@ RUN addgroup --system ahi && adduser --system --ingroup ahi ahi
 RUN apt-get update \
     && apt-get install -y --no-install-recommends openssl \
     && rm -rf /var/lib/apt/lists/*
+RUN pip install --no-cache-dir "zeroconf==0.147.0"
 
 WORKDIR /app
 COPY engine ./engine

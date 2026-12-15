@@ -12,6 +12,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .const import (
     CONF_ACCESS_KEY,
     CONF_CERTIFICATE_FINGERPRINT,
+    CONF_ENGINE_ID,
     CONF_INSTALLATION_ID,
     CONF_PAIRING_CODE,
     CONF_URL,
@@ -29,7 +30,7 @@ def normalize_fingerprint(value: str) -> str:
 
 
 class AHIConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
-    VERSION = 1
+    VERSION = 2
 
     @staticmethod
     def async_get_options_flow(
@@ -42,6 +43,23 @@ class AHIConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     def __init__(self) -> None:
         self.discovery_url: str | None = None
         self.discovery_fingerprint: str | None = None
+
+    async def async_step_hassio(
+        self, discovery_info: Any
+    ) -> FlowResult:
+        config = getattr(discovery_info, "config", {})
+        host = config.get("host") if isinstance(config, dict) else None
+        port = config.get("port", 8443) if isinstance(config, dict) else 8443
+        engine_id = config.get("engine_id") if isinstance(config, dict) else None
+        if not isinstance(host, str) or not isinstance(port, int):
+            return self.async_abort(reason="invalid_discovery")
+        url = validate_https_url(f"https://{host}:{port}")
+        if isinstance(engine_id, str) and engine_id:
+            await self.async_set_unique_id(f"engine:{engine_id}")
+            self._abort_if_unique_id_configured(updates={CONF_URL: url})
+        self.discovery_url = url
+        self.discovery_fingerprint = None
+        return await self.async_step_confirm()
 
     async def async_step_reauth(
         self, entry_data: dict[str, Any]
@@ -93,6 +111,32 @@ class AHIConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                             }
                         ),
                     )
+                pending = await response.json()
+                transaction_id = (
+                    pending.get("transaction_id")
+                    if isinstance(pending, dict)
+                    else None
+                )
+                if not isinstance(transaction_id, str):
+                    return self.async_abort(reason="unknown")
+            confirm_payload = {
+                "pairing_code": str(user_input[CONF_PAIRING_CODE]),
+                "access_key": access_key_text,
+                "transaction_id": transaction_id,
+            }
+            async with session.post(
+                f"{url}/pairing/rotate",
+                json=confirm_payload,
+                headers={
+                    "X-AHI-Installation-ID": installation_id,
+                    "X-AHI-Access-Key": old_access_key,
+                },
+                timeout=timeout,
+                ssl=aiohttp.Fingerprint(fingerprint_bytes),
+                allow_redirects=False,
+            ) as response:
+                if response.status != 200:
+                    return self.async_abort(reason="unknown")
             data = dict(entry.data)
             data[CONF_CERTIFICATE_FINGERPRINT] = fingerprint
             data[CONF_ACCESS_KEY] = access_key_text
@@ -139,12 +183,16 @@ class AHIConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     ) -> FlowResult:
         host = getattr(discovery_info, "host", None)
         port = getattr(discovery_info, "port", 8443)
+        properties = getattr(discovery_info, "properties", {}) or {}
+        engine_id = properties.get("engine_id") if isinstance(properties, dict) else None
         if not isinstance(host, str):
             return self.async_abort(reason="invalid_discovery")
         url = validate_https_url(f"https://{host}:{port}")
-        await self.async_set_unique_id(f"ahi-{host}-{port}")
-        self._abort_if_unique_id_configured()
+        if isinstance(engine_id, str) and engine_id:
+            await self.async_set_unique_id(f"engine:{engine_id}")
+            self._abort_if_unique_id_configured(updates={CONF_URL: url})
         self.discovery_url = url
+        self.discovery_fingerprint = None
         return await self.async_step_confirm()
 
     async def async_step_confirm(
@@ -202,6 +250,9 @@ class AHIConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 or protocol.get("minor") != 0
             ):
                 raise aiohttp.ClientError("Incompatible protocol")
+            engine_id = health.get("engine_id")
+            if not isinstance(engine_id, str) or not engine_id:
+                raise aiohttp.ClientError("Invalid Engine identity")
         installation_id = str(uuid.uuid4())
         access_key = secrets.token_bytes(32)
         access_key_text = base64.b64encode(access_key).decode("ascii")
@@ -234,8 +285,35 @@ class AHIConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         ) as response:
             if response.status != 200:
                 raise aiohttp.ClientError("Pairing confirmation failed")
+            try:
+                async with session.get(
+                    f"{url}/protocol",
+                    headers={
+                        "X-AHI-Installation-ID": installation_id,
+                        "X-AHI-Access-Key": access_key_text,
+                    },
+                    timeout=timeout,
+                    ssl=aiohttp.Fingerprint(fingerprint_bytes),
+                    allow_redirects=False,
+                ) as verified:
+                    if verified.status != 200:
+                        raise aiohttp.ClientError("Authentication verification failed")
+                    protocol = await verified.json()
+                    if (
+                        not isinstance(protocol, dict)
+                        or protocol.get("engine_id") != engine_id
+                        or protocol.get("protocol", {}).get("major") != 1
+                        or not isinstance(protocol.get("capabilities"), list)
+                    ):
+                        raise aiohttp.ClientError("Engine verification failed")
 
-        await self.async_set_unique_id(installation_id)
+        await self.async_set_unique_id(f"engine:{engine_id}")
+        self._abort_if_unique_id_configured(
+            updates={
+                CONF_URL: url,
+                CONF_CERTIFICATE_FINGERPRINT: fingerprint,
+            }
+        )
         return self.async_create_entry(
             title="AHI Engine",
             data={
@@ -243,5 +321,6 @@ class AHIConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 CONF_CERTIFICATE_FINGERPRINT: fingerprint,
                 CONF_INSTALLATION_ID: installation_id,
                 CONF_ACCESS_KEY: access_key_text,
+                CONF_ENGINE_ID: engine_id,
             },
         )

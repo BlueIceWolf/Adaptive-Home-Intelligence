@@ -27,3 +27,5 @@ AHI consists of Core (a native Home Assistant integration) and Engine (a Home As
 ## Setup goal
 
 Install and start Engine, add Core in Home Assistant, then confirm the discovered instance. Core generates and enrolls a unique connection credential automatically after secure identity verification. No manual permanent token configuration is required. A secure manual bootstrap fallback is provided when the platform cannot authenticate discovery automatically.
+
+See [docs/installation.md](docs/installation.md) for the first alpha test.

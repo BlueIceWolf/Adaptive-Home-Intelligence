@@ -1,5 +1,6 @@
 import base64
 import json
+import secrets
 import ssl
 import threading
 import time
@@ -31,11 +32,16 @@ class EngineServer(ThreadingHTTPServer):
         pairing_store: PairingStore,
         *,
         pairing_codes_enabled: bool = False,
+        pairing_admin_code: str | None = None,
         engine_id: str = "unknown",
     ) -> None:
         super().__init__(address, EngineHandler)
         self.pairing_store = pairing_store
         self.pairing_codes_enabled = pairing_codes_enabled
+        self.pairing_admin_code = pairing_admin_code
+        self.pairing_enabled_until = (
+            time.time() + PAIRING_TTL_SECONDS if pairing_codes_enabled else 0.0
+        )
         self.engine_id = engine_id
         self._pairing_requests: dict[str, list[float]] = {}
         self._pairing_request_lock = threading.Lock()
@@ -66,7 +72,25 @@ class EngineServer(ThreadingHTTPServer):
 
     def allow_pairing_request(self, client_address: str) -> bool:
         now = time.time()
+        if now >= self.pairing_enabled_until:
+            return False
         with self._pairing_request_lock:
+            for address in list(self._pairing_requests):
+                timestamps = [
+                    timestamp
+                    for timestamp in self._pairing_requests[address]
+                    if now - timestamp < 300
+                ]
+                if timestamps:
+                    self._pairing_requests[address] = timestamps
+                else:
+                    del self._pairing_requests[address]
+            if len(self._pairing_requests) >= 128:
+                oldest = min(
+                    self._pairing_requests,
+                    key=lambda address: max(self._pairing_requests[address]),
+                )
+                del self._pairing_requests[oldest]
             timestamps = [
                 timestamp
                 for timestamp in self._pairing_requests.get(client_address, [])
@@ -115,7 +139,7 @@ class EngineHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         path = urlparse(self.path).path
         if path == "/health":
-            self._send_json(200, health_response())
+            self._send_json(200, health_response(self.server.engine_id))
             return
         if path == "/protocol":
             installation_id = self.headers.get("X-AHI-Installation-ID")
@@ -152,7 +176,7 @@ class EngineHandler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         try:
             data = self._read_json()
-        except (ValueError, json.JSONDecodeError):
+        except (TypeError, ValueError, UnicodeError):
             self._send_json(400, {"error": "invalid_request"})
             return
 
@@ -160,14 +184,29 @@ class EngineHandler(BaseHTTPRequestHandler):
             if not self.server.pairing_codes_enabled:
                 self._send_json(403, {"error": "pairing_disabled"})
                 return
+            if time.time() >= self.server.pairing_enabled_until:
+                self._send_json(403, {"error": "pairing_window_expired"})
+                return
+            admin_code = self.headers.get("X-AHI-Pairing-Code")
+            if (
+                self.server.pairing_admin_code is None
+                or admin_code is None
+                or not secrets.compare_digest(
+                    self.server.pairing_admin_code, admin_code
+                )
+            ):
+                self._send_json(401, {"error": "pairing_admin_authorization_required"})
+                return
             if not self.server.allow_pairing_request(self.client_address[0]):
                 self._send_json(429, {"error": "pairing_rate_limited"})
                 return
-            code, expires_at = self.server.pairing_store.create_pairing()
+            _, expires_at = self.server.pairing_store.create_pairing(
+                admin_code
+            )
             self._send_json(
                 201,
                 {
-                    "pairing_code": code,
+                    "status": "authorized",
                     "expires_at": int(expires_at),
                 },
             )
@@ -178,7 +217,8 @@ class EngineHandler(BaseHTTPRequestHandler):
             old_access_key_text = self.headers.get("X-AHI-Access-Key")
             code = data.get("pairing_code")
             new_access_key_text = data.get("access_key")
-            if set(data) != {"pairing_code", "access_key"}:
+            transaction_id = data.get("transaction_id")
+            if set(data) - {"pairing_code", "access_key", "transaction_id"}:
                 self._send_json(400, {"error": "unknown_fields"})
                 return
             if (
@@ -198,10 +238,32 @@ class EngineHandler(BaseHTTPRequestHandler):
             if len(old_access_key) != 32 or len(new_access_key) != 32:
                 self._send_json(400, {"error": "invalid_request"})
                 return
-            if not self.server.pairing_store.rotate_key_with_pairing(
-                code, installation_id, old_access_key, new_access_key
+            if transaction_id is None:
+                transaction_id = self.server.pairing_store.rotate_key_with_pairing(
+                    code, installation_id, old_access_key, new_access_key
+                )
+                if transaction_id is None:
+                    self._send_json(401, {"error": "rotation_not_valid"})
+                    return
+                self._send_json(
+                    202,
+                    {
+                        "status": "pending",
+                        "transaction_id": transaction_id,
+                        "expires_in": PAIRING_TTL_SECONDS,
+                    },
+                )
+                return
+            if not isinstance(transaction_id, str):
+                self._send_json(400, {"error": "invalid_request"})
+                return
+            if not self.server.pairing_store.confirm_rotation(
+                transaction_id,
+                installation_id,
+                old_access_key,
+                new_access_key,
             ):
-                self._send_json(401, {"error": "rotation_not_valid"})
+                self._send_json(409, {"error": "rotation_transaction_invalid"})
                 return
             self._send_json(200, {"status": "rotated"})
             return
@@ -227,6 +289,18 @@ class EngineHandler(BaseHTTPRequestHandler):
                 or (transaction_id is not None and not isinstance(transaction_id, str))
             ):
                 self._send_json(400, {"error": "invalid_request"})
+                return
+            if not self.server.pairing_codes_enabled:
+                self._send_json(403, {"error": "pairing_disabled"})
+                return
+            if time.time() >= self.server.pairing_enabled_until:
+                self._send_json(403, {"error": "pairing_window_expired"})
+                return
+            if (
+                self.server.pairing_admin_code is None
+                or not secrets.compare_digest(self.server.pairing_admin_code, code)
+            ):
+                self._send_json(401, {"error": "pairing_not_authorized"})
                 return
             try:
                 access_key = base64.b64decode(access_key_text, validate=True)

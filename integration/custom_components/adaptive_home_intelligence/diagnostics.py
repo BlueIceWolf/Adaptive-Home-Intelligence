@@ -19,8 +19,8 @@ async def async_get_config_entry_diagnostics(
         "connection": {
             "last_update_success": coordinator.last_update_success,
             "last_update_time": (
-                coordinator.last_update_success_time.isoformat()
-                if coordinator.last_update_success_time is not None
+                coordinator.last_successful_update.isoformat()
+                if coordinator.last_successful_update is not None
                 else None
             ),
         },
