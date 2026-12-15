@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["pairing_code", "installation_id", "access_key"],
+  "properties": {
+    "pairing_code": {"type": "string", "minLength": 32, "maxLength": 32},
+    "installation_id": {"type": "string", "minLength": 1, "maxLength": 128},
+    "access_key": {"type": "string", "minLength": 44, "maxLength": 44},
+    "transaction_id": {"type": "string", "minLength": 32, "maxLength": 128}
+  }
+}

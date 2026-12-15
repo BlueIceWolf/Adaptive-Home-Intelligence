@@ -1,17 +1,22 @@
-import asyncio
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import aiohttp
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import (
     DataUpdateCoordinator,
     UpdateFailed,
 )
 
-from .const import CONF_ACCESS_KEY, CONF_INSTALLATION_ID, CONF_URL
-from .const import CONF_CERTIFICATE_FINGERPRINT
+from .const import (
+    CONF_ACCESS_KEY,
+    CONF_CERTIFICATE_FINGERPRINT,
+    CONF_INSTALLATION_ID,
+    CONF_URL,
+)
+from .url_validation import validate_https_url
 
 
 class AHIDataUpdateCoordinator(DataUpdateCoordinator[dict[str, object]]):
@@ -23,9 +28,11 @@ class AHIDataUpdateCoordinator(DataUpdateCoordinator[dict[str, object]]):
             update_interval=timedelta(seconds=30),
         )
         self.entry = entry
+        self.last_successful_update: datetime | None = None
+        self.last_error_text: str | None = None
 
     async def _async_update_data(self) -> dict[str, object]:
-        url = str(self.entry.data[CONF_URL]).rstrip("/")
+        url = validate_https_url(str(self.entry.data[CONF_URL]))
         installation_id = str(self.entry.data[CONF_INSTALLATION_ID])
         access_key = str(self.entry.data[CONF_ACCESS_KEY])
         headers = {
@@ -36,26 +43,27 @@ class AHIDataUpdateCoordinator(DataUpdateCoordinator[dict[str, object]]):
         fingerprint = bytes.fromhex(
             str(self.entry.data[CONF_CERTIFICATE_FINGERPRINT])
         )
-        connector = aiohttp.TCPConnector(
-            ssl=aiohttp.Fingerprint(fingerprint)
-        )
         try:
-            async with aiohttp.ClientSession(
-                timeout=timeout, connector=connector
-            ) as session:
-                async with session.get(
-                    f"{url}/protocol", headers=headers
-                ) as response:
-                    if response.status == 401:
-                        raise ConfigEntryAuthFailed("Engine access key was rejected")
-                    if response.status != 200:
-                        raise UpdateFailed(
-                            f"Engine returned HTTP {response.status}"
-                        )
-                    data = await response.json()
-        except asyncio.TimeoutError as err:
+            session = async_get_clientsession(self.hass)
+            async with session.get(
+                f"{url}/protocol",
+                headers=headers,
+                timeout=timeout,
+                ssl=aiohttp.Fingerprint(fingerprint),
+                allow_redirects=False,
+            ) as response:
+                if response.status == 401:
+                    raise ConfigEntryAuthFailed("Engine access key was rejected")
+                if response.status != 200:
+                    raise UpdateFailed(
+                        f"Engine returned HTTP {response.status}"
+                    )
+                data = await response.json()
+        except TimeoutError as err:
+            self.last_error_text = "Engine connection timed out"
             raise UpdateFailed("Engine connection timed out") from err
         except aiohttp.ClientError as err:
+            self.last_error_text = "Engine connection failed"
             raise UpdateFailed("Engine connection failed") from err
 
         if not isinstance(data, dict):
@@ -64,5 +72,8 @@ class AHIDataUpdateCoordinator(DataUpdateCoordinator[dict[str, object]]):
         if not isinstance(protocol, dict):
             raise UpdateFailed("Engine protocol information is missing")
         if protocol.get("major") != 1:
+            self.last_error_text = "Incompatible protocol version"
             raise UpdateFailed("Engine protocol major version is incompatible")
+        self.last_successful_update = datetime.now(UTC)
+        self.last_error_text = None
         return data

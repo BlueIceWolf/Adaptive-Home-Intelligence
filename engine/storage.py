@@ -16,7 +16,7 @@ class JsonStore:
         with self.path.open("r", encoding="utf-8") as handle:
             data = json.load(handle)
         if not isinstance(data, dict):
-            raise ValueError("Store root must be a JSON object")
+            raise TypeError("Store root must be a JSON object")
         return data
 
     def write(self, data: dict[str, Any]) -> None:

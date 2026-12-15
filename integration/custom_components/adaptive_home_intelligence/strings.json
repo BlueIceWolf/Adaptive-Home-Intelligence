@@ -8,7 +8,23 @@
           "url": "Engine URL",
           "certificate_fingerprint": "SHA-256 certificate fingerprint",
           "pairing_code": "Pairing code"
+        },
+      "confirm": {
+        "title": "Confirm discovered Engine",
+        "description": "Confirm connection to {url}.",
+        "data": {
+          "certificate_fingerprint": "SHA-256 certificate fingerprint",
+          "pairing_code": "Pairing code"
         }
+      },
+      "reauth_confirm": {
+        "title": "Reauthenticate AHI Engine",
+        "description": "Verify the changed certificate and enter a new pairing code.",
+        "data": {
+          "certificate_fingerprint": "SHA-256 certificate fingerprint",
+          "pairing_code": "Pairing code"
+        }
+      }
       }
     },
     "error": {
@@ -29,7 +45,11 @@
     "sensor": {
       "engine_version": {"name": "Engine version"},
       "core_version": {"name": "Core version"},
-      "protocol_version": {"name": "Protocol version"}
+      "protocol_version": {"name": "Protocol version"},
+      "connection_status": {"name": "Connection status"},
+      "last_successful_connection": {"name": "Last successful connection"},
+      "compatibility_status": {"name": "Compatibility status"},
+      "last_connection_error": {"name": "Last connection error"}
     }
   }
 }

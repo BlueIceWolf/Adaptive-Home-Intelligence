@@ -4,6 +4,7 @@ import threading
 from pathlib import Path
 
 from engine.certificates import ensure_certificate
+from engine.identity import load_or_create_engine_id
 from engine.pairing import PairingStore
 from engine.server import EngineServer, create_tls_context
 
@@ -19,7 +20,17 @@ def run() -> None:
         certificate_directory, [hostname]
     )
     pairing_store = PairingStore(data_directory / "pairings.json")
-    server = EngineServer((host, port), pairing_store)
+    pairing_enabled = os.getenv("AHI_PAIRING_ENABLED", "false").lower() in {
+        "1",
+        "true",
+        "yes",
+    }
+    server = EngineServer(
+        (host, port),
+        pairing_store,
+        pairing_codes_enabled=pairing_enabled,
+        engine_id=load_or_create_engine_id(data_directory),
+    )
     server.socket = create_tls_context(certificate, private_key).wrap_socket(
         server.socket, server_side=True
     )

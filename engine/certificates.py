@@ -4,12 +4,54 @@ import subprocess
 from pathlib import Path
 
 
+def certificate_fingerprint(certificate: Path) -> str:
+    result = subprocess.run(
+        [
+            "openssl",
+            "x509",
+            "-in",
+            str(certificate),
+            "-noout",
+            "-fingerprint",
+            "-sha256",
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    output = result.stdout.strip()
+    prefix = "sha256 Fingerprint="
+    if prefix.lower() in output.lower():
+        fingerprint = output.split("=", 1)[1].strip()
+        return fingerprint.replace(":", "").lower()
+    raise ValueError("Unable to calculate certificate fingerprint")
+
+
 def ensure_certificate(directory: Path, hostnames: list[str]) -> tuple[Path, Path]:
     directory.mkdir(parents=True, exist_ok=True)
+    os.chmod(directory, 0o700)
     certificate = directory / "server.crt"
     private_key = directory / "server.key"
     if certificate.exists() and private_key.exists():
-        return certificate, private_key
+        try:
+            subprocess.run(
+                ["openssl", "x509", "-in", str(certificate), "-noout", "-checkend", "2592000"],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            subprocess.run(
+                ["openssl", "pkey", "-in", str(private_key), "-noout", "-check"],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            os.chmod(private_key, 0o600)
+            os.chmod(certificate, 0o600)
+            return certificate, private_key
+        except subprocess.CalledProcessError:
+            certificate.unlink(missing_ok=True)
+            private_key.unlink(missing_ok=True)
 
     names = [name for name in hostnames if name]
     subject_alt_names = []

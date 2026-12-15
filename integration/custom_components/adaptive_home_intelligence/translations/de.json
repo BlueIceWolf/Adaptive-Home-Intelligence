@@ -8,7 +8,23 @@
           "url": "Engine-Adresse",
           "certificate_fingerprint": "SHA-256-Zertifikatsfingerabdruck",
           "pairing_code": "Kopplungscode"
+        },
+      "confirm": {
+        "title": "Erkannte Engine bestätigen",
+        "description": "Verbindung zu {url} bestätigen.",
+        "data": {
+          "certificate_fingerprint": "SHA-256-Zertifikatsfingerabdruck",
+          "pairing_code": "Kopplungscode"
         }
+      },
+      "reauth_confirm": {
+        "title": "AHI Engine erneut authentifizieren",
+        "description": "Das geänderte Zertifikat prüfen und einen neuen Kopplungscode eingeben.",
+        "data": {
+          "certificate_fingerprint": "SHA-256-Zertifikatsfingerabdruck",
+          "pairing_code": "Kopplungscode"
+        }
+      }
       }
     },
     "error": {
@@ -29,7 +45,11 @@
     "sensor": {
       "engine_version": {"name": "Engine-Version"},
       "core_version": {"name": "Core-Version"},
-      "protocol_version": {"name": "Protokollversion"}
+      "protocol_version": {"name": "Protokollversion"},
+      "connection_status": {"name": "Verbindungsstatus"},
+      "last_successful_connection": {"name": "Letzte erfolgreiche Verbindung"},
+      "compatibility_status": {"name": "Kompatibilitatsstatus"},
+      "last_connection_error": {"name": "Letzter Verbindungsfehler"}
     }
   }
 }

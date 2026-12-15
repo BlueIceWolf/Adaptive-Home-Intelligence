@@ -19,5 +19,9 @@ map:
   - data:rw
 options:
   port: 8443
+  pairing_enabled: false
 schema:
   port: "port"
+  pairing_enabled: "bool"
+discovery:
+  - "ahi"

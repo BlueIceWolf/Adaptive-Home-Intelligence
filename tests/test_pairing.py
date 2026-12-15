@@ -7,6 +7,30 @@ from engine.pairing import PAIRING_TTL_SECONDS, PairingStore
 
 
 class PairingTests(unittest.TestCase):
+    def test_staged_pairing_requires_confirmation(self):
+        store = PairingStore()
+        code, _ = store.create_pairing()
+        key = bytes(range(32))
+        transaction = store.prepare_enrollment(code, "core-1", key)
+        self.assertIsNotNone(transaction)
+        self.assertFalse(store.authenticate("core-1", key))
+        self.assertTrue(store.store_pending_key(transaction, key))
+        self.assertTrue(store.authenticate("core-1", key))
+
+    def test_rotation_requires_valid_old_key_and_pairing_code(self):
+        store = PairingStore()
+        old_code, _ = store.create_pairing()
+        old_key = bytes(range(32))
+        new_key = bytes(reversed(range(32)))
+        self.assertTrue(store.consume_pairing(old_code, "core-1", old_key))
+        rotation_code, _ = store.create_pairing()
+        self.assertTrue(
+            store.rotate_key_with_pairing(
+                rotation_code, "core-1", old_key, new_key
+            )
+        )
+        self.assertFalse(store.authenticate("core-1", old_key))
+        self.assertTrue(store.authenticate("core-1", new_key))
     def test_successful_pairing_and_authentication(self):
         store = PairingStore()
         code, _ = store.create_pairing()

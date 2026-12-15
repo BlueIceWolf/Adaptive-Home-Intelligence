@@ -4,8 +4,8 @@ import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResult
 
-from .const import CONF_CERTIFICATE_FINGERPRINT, CONF_URL
-from .config_flow import normalize_fingerprint
+from .const import CONF_URL
+from .url_validation import validate_https_url
 
 
 class AHIOptionsFlow(config_entries.OptionsFlow):
@@ -16,12 +16,8 @@ class AHIOptionsFlow(config_entries.OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
         if user_input is not None:
-            fingerprint = normalize_fingerprint(
-                str(user_input[CONF_CERTIFICATE_FINGERPRINT])
-            )
             data = dict(self.entry.data)
-            data[CONF_URL] = str(user_input[CONF_URL]).rstrip("/")
-            data[CONF_CERTIFICATE_FINGERPRINT] = fingerprint
+            data[CONF_URL] = validate_https_url(str(user_input[CONF_URL]))
             self.hass.config_entries.async_update_entry(self.entry, data=data)
             return self.async_create_entry(title="", data={})
 
@@ -29,10 +25,6 @@ class AHIOptionsFlow(config_entries.OptionsFlow):
             {
                 vol.Required(
                     CONF_URL, default=self.entry.data[CONF_URL]
-                ): str,
-                vol.Required(
-                    CONF_CERTIFICATE_FINGERPRINT,
-                    default=self.entry.data[CONF_CERTIFICATE_FINGERPRINT],
                 ): str,
             }
         )

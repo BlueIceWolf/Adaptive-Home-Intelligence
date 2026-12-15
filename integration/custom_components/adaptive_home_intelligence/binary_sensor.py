@@ -35,7 +35,7 @@ class AHIEngineReachable(CoordinatorEntity, BinarySensorEntity):
 
     @property
     def is_on(self) -> bool:
-        return not bool(self.coordinator.last_update_success is False)
+        return bool(self.coordinator.last_update_success)
 
 
 class AHIAuthenticated(CoordinatorEntity, BinarySensorEntity):

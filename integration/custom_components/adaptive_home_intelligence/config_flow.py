@@ -1,4 +1,3 @@
-import asyncio
 import base64
 import secrets
 import uuid
@@ -7,9 +6,8 @@ from typing import Any
 import aiohttp
 import voluptuous as vol
 from homeassistant import config_entries
-from homeassistant.const import CONF_HOST
 from homeassistant.data_entry_flow import FlowResult
-from homeassistant.helpers.selector import TextSelector, TextSelectorConfig
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (
     CONF_ACCESS_KEY,
@@ -17,10 +15,9 @@ from .const import (
     CONF_INSTALLATION_ID,
     CONF_PAIRING_CODE,
     CONF_URL,
-    CORE_VERSION,
     DOMAIN,
-    PROTOCOL_VERSION,
 )
+from .url_validation import validate_https_url
 
 
 def normalize_fingerprint(value: str) -> str:
@@ -46,6 +43,72 @@ class AHIConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self.discovery_url: str | None = None
         self.discovery_fingerprint: str | None = None
 
+    async def async_step_reauth(
+        self, entry_data: dict[str, Any]
+    ) -> FlowResult:
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        if user_input is not None:
+            entry = self.hass.config_entries.async_get_entry(
+                self.context["entry_id"]
+            )
+            if entry is None:
+                return self.async_abort(reason="unknown")
+            fingerprint = normalize_fingerprint(
+                str(user_input[CONF_CERTIFICATE_FINGERPRINT])
+            )
+            url = validate_https_url(str(entry.data[CONF_URL]))
+            installation_id = str(entry.data[CONF_INSTALLATION_ID])
+            old_access_key = str(entry.data[CONF_ACCESS_KEY])
+            access_key = secrets.token_bytes(32)
+            access_key_text = base64.b64encode(access_key).decode("ascii")
+            fingerprint_bytes = bytes.fromhex(fingerprint)
+            session = async_get_clientsession(self.hass)
+            timeout = aiohttp.ClientTimeout(total=10)
+            async with session.post(
+                f"{url}/pairing/rotate",
+                json={
+                    "pairing_code": str(user_input[CONF_PAIRING_CODE]),
+                    "access_key": access_key_text,
+                },
+                headers={
+                    "X-AHI-Installation-ID": installation_id,
+                    "X-AHI-Access-Key": old_access_key,
+                },
+                timeout=timeout,
+                ssl=aiohttp.Fingerprint(fingerprint_bytes),
+                allow_redirects=False,
+            ) as response:
+                if response.status != 202:
+                    return self.async_show_form(
+                        step_id="reauth_confirm",
+                        errors={"base": "cannot_connect"},
+                        data_schema=vol.Schema(
+                            {
+                                vol.Required(CONF_CERTIFICATE_FINGERPRINT): str,
+                                vol.Required(CONF_PAIRING_CODE): str,
+                            }
+                        ),
+                    )
+            data = dict(entry.data)
+            data[CONF_CERTIFICATE_FINGERPRINT] = fingerprint
+            data[CONF_ACCESS_KEY] = access_key_text
+            self.hass.config_entries.async_update_entry(entry, data=data)
+            await self.hass.config_entries.async_reload(entry.entry_id)
+            return self.async_abort(reason="reauth_successful")
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_CERTIFICATE_FINGERPRINT): str,
+                    vol.Required(CONF_PAIRING_CODE): str,
+                }
+            ),
+        )
+
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
@@ -57,10 +120,8 @@ class AHIConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 errors["base"] = "invalid_fingerprint"
             except aiohttp.ClientError:
                 errors["base"] = "cannot_connect"
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 errors["base"] = "cannot_connect"
-            except Exception:
-                errors["base"] = "unknown"
 
         schema = vol.Schema(
             {
@@ -80,16 +141,39 @@ class AHIConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         port = getattr(discovery_info, "port", 8443)
         if not isinstance(host, str):
             return self.async_abort(reason="invalid_discovery")
-        url = f"https://{host}:{port}"
+        url = validate_https_url(f"https://{host}:{port}")
         await self.async_set_unique_id(f"ahi-{host}-{port}")
         self._abort_if_unique_id_configured()
         self.discovery_url = url
-        return await self.async_step_user()
+        return await self.async_step_confirm()
+
+    async def async_step_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        if user_input is not None:
+            data = {
+                CONF_URL: self.discovery_url,
+                CONF_CERTIFICATE_FINGERPRINT: user_input[
+                    CONF_CERTIFICATE_FINGERPRINT
+                ],
+                CONF_PAIRING_CODE: user_input[CONF_PAIRING_CODE],
+            }
+            return await self._validate_and_create(data)
+        return self.async_show_form(
+            step_id="confirm",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_CERTIFICATE_FINGERPRINT): str,
+                    vol.Required(CONF_PAIRING_CODE): str,
+                }
+            ),
+            description_placeholders={"url": self.discovery_url or ""},
+        )
 
     async def _validate_and_create(
         self, user_input: dict[str, Any]
     ) -> FlowResult:
-        url = str(user_input[CONF_URL]).rstrip("/")
+        url = validate_https_url(str(user_input[CONF_URL]))
         fingerprint = normalize_fingerprint(
             str(user_input[CONF_CERTIFICATE_FINGERPRINT])
         )
@@ -99,44 +183,57 @@ class AHIConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         timeout = aiohttp.ClientTimeout(total=10)
         fingerprint_bytes = bytes.fromhex(fingerprint)
-        connector = aiohttp.TCPConnector(
-            ssl=aiohttp.Fingerprint(fingerprint_bytes)
-        )
-        async with aiohttp.ClientSession(
-            timeout=timeout, connector=connector
-        ) as session:
-            async with session.get(f"{url}/health") as response:
-                if response.status != 200:
-                    raise aiohttp.ClientError("Unexpected health status")
-                health = await response.json()
-                if not isinstance(health, dict):
-                    raise aiohttp.ClientError("Invalid health response")
-                protocol = health.get("protocol")
-                if (
-                    not isinstance(protocol, dict)
-                    or protocol.get("major") != 1
-                    or protocol.get("minor") != 0
-                ):
-                    raise aiohttp.ClientError("Incompatible protocol")
+        session = async_get_clientsession(self.hass)
+        async with session.get(
+            f"{url}/health",
+            timeout=timeout,
+            ssl=aiohttp.Fingerprint(fingerprint_bytes),
+            allow_redirects=False,
+        ) as response:
+            if response.status != 200:
+                raise aiohttp.ClientError("Unexpected health status")
+            health = await response.json()
+            if not isinstance(health, dict):
+                raise aiohttp.ClientError("Invalid health response")
+            protocol = health.get("protocol")
+            if (
+                not isinstance(protocol, dict)
+                or protocol.get("major") != 1
+                or protocol.get("minor") != 0
+            ):
+                raise aiohttp.ClientError("Incompatible protocol")
         installation_id = str(uuid.uuid4())
         access_key = secrets.token_bytes(32)
         access_key_text = base64.b64encode(access_key).decode("ascii")
-        async with aiohttp.ClientSession(
+        enrollment_payload = {
+            "pairing_code": pairing_code,
+            "installation_id": installation_id,
+            "access_key": access_key_text,
+        }
+        async with session.post(
+            f"{url}/pairing/enroll",
+            json=enrollment_payload,
             timeout=timeout,
-            connector=aiohttp.TCPConnector(
-                ssl=aiohttp.Fingerprint(fingerprint_bytes)
-            ),
-        ) as session:
-            async with session.post(
-                f"{url}/pairing/enroll",
-                json={
-                    "pairing_code": pairing_code,
-                    "installation_id": installation_id,
-                    "access_key": access_key_text,
-                },
-            ) as response:
-                if response.status != 200:
-                    raise aiohttp.ClientError("Pairing was rejected")
+            ssl=aiohttp.Fingerprint(fingerprint_bytes),
+            allow_redirects=False,
+        ) as response:
+            if response.status != 202:
+                raise aiohttp.ClientError("Pairing was rejected")
+            pending = await response.json()
+            transaction_id = pending.get("transaction_id") if isinstance(pending, dict) else None
+            if not isinstance(transaction_id, str):
+                raise aiohttp.ClientError("Invalid pairing transaction")
+        confirm_payload = dict(enrollment_payload)
+        confirm_payload["transaction_id"] = transaction_id
+        async with session.post(
+            f"{url}/pairing/enroll",
+            json=confirm_payload,
+            timeout=timeout,
+            ssl=aiohttp.Fingerprint(fingerprint_bytes),
+            allow_redirects=False,
+        ) as response:
+            if response.status != 200:
+                raise aiohttp.ClientError("Pairing confirmation failed")
 
         await self.async_set_unique_id(installation_id)
         return self.async_create_entry(

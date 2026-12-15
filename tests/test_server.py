@@ -11,7 +11,11 @@ from engine.server import EngineServer
 class ServerTests(unittest.TestCase):
     def setUp(self) -> None:
         self.store = PairingStore()
-        self.server = EngineServer(("127.0.0.1", 0), self.store)
+        self.server = EngineServer(
+            ("127.0.0.1", 0),
+            self.store,
+            pairing_codes_enabled=True,
+        )
         self.thread = Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
         self.port = self.server.server_address[1]
@@ -52,6 +56,16 @@ class ServerTests(unittest.TestCase):
         status, pairing = self.request("POST", "/pairing/request", {})
         self.assertEqual(status, 201)
         key = bytes(range(32))
+        status, pending = self.request(
+            "POST",
+            "/pairing/enroll",
+            {
+                "pairing_code": pairing["pairing_code"],
+                "installation_id": "core-1",
+                "access_key": base64.b64encode(key).decode("ascii"),
+            },
+        )
+        self.assertEqual(status, 202)
         status, _ = self.request(
             "POST",
             "/pairing/enroll",
@@ -59,6 +73,7 @@ class ServerTests(unittest.TestCase):
                 "pairing_code": pairing["pairing_code"],
                 "installation_id": "core-1",
                 "access_key": base64.b64encode(key).decode("ascii"),
+                "transaction_id": pending["transaction_id"],
             },
         )
         self.assertEqual(status, 200)
@@ -78,6 +93,27 @@ class ServerTests(unittest.TestCase):
         status, data = self.request("GET", "/protocol")
         self.assertEqual(status, 401)
         self.assertEqual(data["error"], "invalid_access_key")
+
+    def test_pairing_is_disabled_by_default(self):
+        store = PairingStore()
+        server = EngineServer(("127.0.0.1", 0), store)
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            port = server.server_address[1]
+            connection = HTTPConnection("127.0.0.1", port, timeout=2)
+            connection.request("POST", "/pairing/request", body="{}", headers={
+                "Content-Type": "application/json",
+                "Content-Length": "2",
+            })
+            response = connection.getresponse()
+            self.assertEqual(response.status, 403)
+            response.read()
+            connection.close()
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
 
     def test_oversized_requests_are_rejected(self):
         status, data = self.request(

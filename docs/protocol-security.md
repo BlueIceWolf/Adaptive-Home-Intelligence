@@ -2,6 +2,10 @@
 
 Status: normative design, not an implemented security guarantee.
 
+## Alpha implementation
+
+The Engine exposes only HTTP JSON handlers over TLS, with pairing disabled by default. Pairing requests require the explicit app pairing option or `AHI_PAIRING_ENABLED=true`. Codes expire after five minutes and can open at most eight transactions. Enrollment is staged: the code is consumed into a five-minute transaction, then confirmed by a second authenticated request. The Engine stores only SHA-256 hashes of permanent 256-bit keys.
+
 ## Network and identity
 
 Core initiates outbound HTTPS requests to Engine. Engine exposes only its dedicated API on a private app network or explicitly configured private interface. No public ingress, automatic port forwarding, plaintext fallback or direct HA access. Remote installations use the same protocol; a VPN is optional defense in depth, not a substitute for authentication.

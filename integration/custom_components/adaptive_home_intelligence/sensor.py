@@ -1,3 +1,4 @@
+from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -17,6 +18,10 @@ async def async_setup_entry(
             AHIEngineVersion(coordinator, entry),
             AHICoreVersion(coordinator, entry),
             AHIProtocolVersion(coordinator, entry),
+            AHIConnectionStatus(coordinator, entry),
+            AHILastSuccessfulConnection(coordinator, entry),
+            AHICompatibilityStatus(coordinator, entry),
+            AHILastConnectionError(coordinator, entry),
         ]
     )
 
@@ -71,3 +76,66 @@ class AHIProtocolVersion(CoordinatorEntity):
         if isinstance(major, int) and isinstance(minor, int):
             return f"{major}.{minor}"
         return None
+
+
+class AHIConnectionStatus(CoordinatorEntity):
+    _attr_has_entity_name = True
+    _attr_translation_key = "connection_status"
+
+    def __init__(self, coordinator: object, entry: ConfigEntry) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{entry.entry_id}-connection-status"
+
+    @property
+    def native_value(self) -> str:
+        if self.coordinator.last_update_success:
+            return "connected"
+        if self.coordinator.last_update_success is False:
+            return "disconnected"
+        return "unknown"
+
+
+class AHILastSuccessfulConnection(CoordinatorEntity):
+    _attr_has_entity_name = True
+    _attr_translation_key = "last_successful_connection"
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    def __init__(self, coordinator: object, entry: ConfigEntry) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{entry.entry_id}-last-successful-connection"
+
+    @property
+    def native_value(self) -> object:
+        return getattr(self.coordinator, "last_successful_update", None)
+
+
+class AHICompatibilityStatus(CoordinatorEntity):
+    _attr_has_entity_name = True
+    _attr_translation_key = "compatibility_status"
+
+    def __init__(self, coordinator: object, entry: ConfigEntry) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{entry.entry_id}-compatibility-status"
+
+    @property
+    def native_value(self) -> str:
+        data = self.coordinator.data
+        if not isinstance(data, dict):
+            return "unknown"
+        protocol = data.get("protocol")
+        if isinstance(protocol, dict) and protocol.get("major") == 1:
+            return "compatible"
+        return "incompatible"
+
+
+class AHILastConnectionError(CoordinatorEntity):
+    _attr_has_entity_name = True
+    _attr_translation_key = "last_connection_error"
+
+    def __init__(self, coordinator: object, entry: ConfigEntry) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{entry.entry_id}-last-connection-error"
+
+    @property
+    def native_value(self) -> str | None:
+        return getattr(self.coordinator, "last_error_text", None)
