@@ -1,0 +1,93 @@
+import base64
+import json
+import unittest
+from http.client import HTTPConnection
+from threading import Thread
+
+from engine.pairing import PairingStore
+from engine.server import EngineServer
+
+
+class ServerTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.store = PairingStore()
+        self.server = EngineServer(("127.0.0.1", 0), self.store)
+        self.thread = Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.port = self.server.server_address[1]
+
+    def tearDown(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=2)
+
+    def request(
+        self,
+        method: str,
+        path: str,
+        body: dict[str, object] | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> tuple[int, dict[str, object]]:
+        connection = HTTPConnection("127.0.0.1", self.port, timeout=2)
+        request_headers = dict(headers or {})
+        payload = None
+        if body is not None:
+            payload = json.dumps(body).encode("utf-8")
+            request_headers["Content-Type"] = "application/json"
+            request_headers["Content-Length"] = str(len(payload))
+        connection.request(method, path, body=payload, headers=request_headers)
+        response = connection.getresponse()
+        data = json.loads(response.read())
+        connection.close()
+        return response.status, data
+
+    def test_health_is_public_and_has_no_credentials(self):
+        status, data = self.request("GET", "/health")
+        self.assertEqual(status, 200)
+        serialized = json.dumps(data)
+        self.assertNotIn("pairing", serialized)
+        self.assertNotIn("access", serialized)
+
+    def test_pairing_and_authenticated_protocol_request(self):
+        status, pairing = self.request("POST", "/pairing/request", {})
+        self.assertEqual(status, 201)
+        key = bytes(range(32))
+        status, _ = self.request(
+            "POST",
+            "/pairing/enroll",
+            {
+                "pairing_code": pairing["pairing_code"],
+                "installation_id": "core-1",
+                "access_key": base64.b64encode(key).decode("ascii"),
+            },
+        )
+        self.assertEqual(status, 200)
+
+        status, data = self.request(
+            "GET",
+            "/protocol",
+            headers={
+                "X-AHI-Installation-ID": "core-1",
+                "X-AHI-Access-Key": base64.b64encode(key).decode("ascii"),
+            },
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(data["protocol"]["major"], 1)
+
+    def test_protocol_rejects_missing_credentials(self):
+        status, data = self.request("GET", "/protocol")
+        self.assertEqual(status, 401)
+        self.assertEqual(data["error"], "invalid_access_key")
+
+    def test_oversized_requests_are_rejected(self):
+        status, data = self.request(
+            "POST",
+            "/pairing/enroll",
+            {"pairing_code": "x" * 100000},
+        )
+        self.assertEqual(status, 400)
+        self.assertEqual(data["error"], "invalid_request")
+
+
+if __name__ == "__main__":
+    unittest.main()

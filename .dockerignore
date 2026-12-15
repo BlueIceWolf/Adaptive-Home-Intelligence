@@ -1,0 +1,7 @@
+.git
+.github
+.kioku
+.venv
+__pycache__
+integration
+tests

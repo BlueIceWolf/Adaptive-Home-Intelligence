@@ -1,0 +1,13 @@
+services:
+  ahi-engine:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:8443:8443"
+    volumes:
+      - ahi-engine-data:/data
+    restart: unless-stopped
+
+volumes:
+  ahi-engine-data:

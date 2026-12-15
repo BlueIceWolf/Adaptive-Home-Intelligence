@@ -1,0 +1,35 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Mit der AHI Engine verbinden",
+        "description": "Engine-Adresse, Zertifikatsfingerabdruck und einmaligen Kopplungscode eingeben.",
+        "data": {
+          "url": "Engine-Adresse",
+          "certificate_fingerprint": "SHA-256-Zertifikatsfingerabdruck",
+          "pairing_code": "Kopplungscode"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Die Engine konnte nicht erreicht werden.",
+      "invalid_fingerprint": "Der Zertifikatsfingerabdruck ist ungultig.",
+      "unknown": "Unerwarteter Einrichtungsfehler."
+    },
+    "abort": {
+      "invalid_discovery": "Die erkannte Engine ist ungultig.",
+      "already_configured": "Diese Engine ist bereits eingerichtet."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "engine_reachable": {"name": "Engine erreichbar"},
+      "connection_authenticated": {"name": "Verbindung authentifiziert"}
+    },
+    "sensor": {
+      "engine_version": {"name": "Engine-Version"},
+      "core_version": {"name": "Core-Version"},
+      "protocol_version": {"name": "Protokollversion"}
+    }
+  }
+}

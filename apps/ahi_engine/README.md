@@ -1,3 +1,5 @@
 # Engine app
 
-Reserved packaging directory. The app will use the shared Engine container image built from the repository root. No app manifest is published until the secure service and packaging are ready.
+AHI Engine is packaged as a Home Assistant app and as a standalone container from the same `engine/` implementation.
+
+The app exposes HTTPS only on port `8443` and stores certificates and pairing credentials in `/data`. It does not receive Home Assistant or Supervisor credentials.

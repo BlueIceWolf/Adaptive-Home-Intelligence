@@ -1,0 +1,35 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to AHI Engine",
+        "description": "Enter the Engine URL, certificate fingerprint and one-time pairing code.",
+        "data": {
+          "url": "Engine URL",
+          "certificate_fingerprint": "SHA-256 certificate fingerprint",
+          "pairing_code": "Pairing code"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "The Engine could not be reached.",
+      "invalid_fingerprint": "The certificate fingerprint is invalid.",
+      "unknown": "Unexpected setup error."
+    },
+    "abort": {
+      "invalid_discovery": "The discovered Engine is invalid.",
+      "already_configured": "This Engine is already configured."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "engine_reachable": {"name": "Engine reachable"},
+      "connection_authenticated": {"name": "Connection authenticated"}
+    },
+    "sensor": {
+      "engine_version": {"name": "Engine version"},
+      "core_version": {"name": "Core version"},
+      "protocol_version": {"name": "Protocol version"}
+    }
+  }
+}
