@@ -21,3 +21,5 @@ These rules apply throughout the repository.
 - Keep both components and the versioned protocol in this repository. Core is the sole HA bridge and authority for actions; Engine has no HA or Supervisor credentials.
 - Follow docs/protocol-security.md. Never disable certificate validation, expose unauthenticated control endpoints, or grant broad host privileges for convenience.
 - Maintain separate component versions and protocol compatibility tests. Do not publish a release until the packaging, upgrade, pairing and disconnection paths have been verified.
+
+- Discover Engine automatically where supported and enroll credentials from Core after authenticated bootstrap and administrator confirmation. Never require users to copy permanent tokens or treat discovery alone as authentication.
