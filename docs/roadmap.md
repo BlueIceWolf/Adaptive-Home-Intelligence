@@ -4,7 +4,7 @@ Targets are not release dates or completed functionality. Core and Engine are in
 
 | Target | Scope |
 | --- | --- |
-| 0.1.0 | Core lifecycle and UI configuration; Engine app/container; authenticated pairing, protocol negotiation, health and diagnostics; read-only |
+| 0.1.0 | Core lifecycle and UI configuration; Engine app/container; automatic app discovery, authenticated credential enrollment, protocol negotiation, health and diagnostics; read-only |
 | 0.2.0 | Provider interfaces, local endpoint support, optional cloud and routing |
 | 0.3.0 | Explicit entity selection, area inventory and read-only context |
 | 0.4.0 | Bounded event processing and scheduling |
