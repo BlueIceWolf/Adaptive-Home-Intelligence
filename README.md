@@ -19,3 +19,7 @@ See [development rules](AGENTS.md), [contribution guide](CONTRIBUTING.md), [arch
 English is the primary project language. German and English interface translations are planned from the first functional release.
 
 AHI is an independent community project and is not affiliated with Home Assistant or the Open Home Foundation.
+
+## Components
+
+AHI consists of Core (a native Home Assistant integration) and Engine (a Home Assistant app or standalone container), maintained in this same repository. Core provides the secure connection to HA; Engine handles intelligent processing. See [architecture](docs/architecture.md) and [protocol security](docs/protocol-security.md). The software is free to use under the [AHI Software License](LICENSE), not an unrestricted open-source license.
