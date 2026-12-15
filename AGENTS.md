@@ -15,3 +15,9 @@ These rules apply throughout the repository.
 - Use focused branches and reviewed pull requests. Keep main releasable. Do not force-push or rewrite public history.
 - Use SemVer, matching manifest and release tags, and a user-facing changelog. Do not bump versions for every commit. No release without passing checks and installation verification.
 - Respect LICENSE. External contributions require explicit maintainer permission before preparing modifications.
+
+## Core and Engine
+
+- Keep both components and the versioned protocol in this repository. Core is the sole HA bridge and authority for actions; Engine has no HA or Supervisor credentials.
+- Follow docs/protocol-security.md. Never disable certificate validation, expose unauthenticated control endpoints, or grant broad host privileges for convenience.
+- Maintain separate component versions and protocol compatibility tests. Do not publish a release until the packaging, upgrade, pairing and disconnection paths have been verified.
