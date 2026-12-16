@@ -5,9 +5,15 @@
   "required": [
     "status",
     "engine_version",
-    "protocol"
+    "protocol",
+    "engine_id"
   ],
   "properties": {
+    "engine_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
     "status": {
       "const": "ok"
     },

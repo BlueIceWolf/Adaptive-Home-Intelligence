@@ -1,10 +1,11 @@
 import base64
 import json
+import logging
 import secrets
+import socket
 import ssl
 import threading
 import time
-from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -19,6 +20,7 @@ from engine.health import (
 from engine.pairing import PAIRING_TTL_SECONDS, PairingStore
 
 MAX_REQUEST_BYTES = 64 * 1024
+LOGGER = logging.getLogger(__name__)
 
 
 class EngineServer(ThreadingHTTPServer):
@@ -46,7 +48,6 @@ class EngineServer(ThreadingHTTPServer):
         self._pairing_requests: dict[str, list[float]] = {}
         self._pairing_request_lock = threading.Lock()
         self.request_queue_size = 16
-        self._recent_requests: deque[float] = deque(maxlen=128)
         self._active_requests = threading.BoundedSemaphore(16)
         self.socket_timeout = 10
 
@@ -65,18 +66,26 @@ class EngineServer(ThreadingHTTPServer):
         super().process_request(request, client_address)
 
     def process_request_thread(self, request: Any, client_address: Any) -> None:
+        def expire_connection() -> None:
+            try:
+                request.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            request.close()
+
+        deadline = threading.Timer(self.socket_timeout, expire_connection)
+        deadline.daemon = True
+        deadline.start()
         try:
             super().process_request_thread(request, client_address)
         finally:
+            deadline.cancel()
             self._active_requests.release()
 
     def allow_pairing_request(self, client_address: str) -> bool:
         now = time.time()
         with self._pairing_request_lock:
-            if (
-                not self.pairing_codes_enabled
-                or now >= self.pairing_enabled_until
-            ):
+            if not self.pairing_codes_enabled or now >= self.pairing_enabled_until:
                 return False
             for address in list(self._pairing_requests):
                 timestamps = [
@@ -116,6 +125,12 @@ class EngineHandler(BaseHTTPRequestHandler):
     server: EngineServer
     timeout = 10
 
+    def handle(self) -> None:
+        try:
+            super().handle()
+        except OSError:
+            LOGGER.debug("Engine connection closed before request completion")
+
     def log_message(self, format: str, *args: object) -> None:
         return
 
@@ -130,15 +145,18 @@ class EngineHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _read_json(self) -> dict[str, Any]:
-        length_header = self.headers.get("Content-Length")
-        if length_header is None:
+        lengths = self.headers.get_all("Content-Length", [])
+        if len(lengths) != 1 or self.headers.get("Transfer-Encoding") is not None:
             raise ValueError("missing content length")
+        length_header = lengths[0]
         length = int(length_header)
         if length < 1 or length > MAX_REQUEST_BYTES:
             raise ValueError("invalid content length")
         if self.headers.get("Content-Type", "").split(";", 1)[0] != "application/json":
             raise ValueError("invalid content type")
         body = self.rfile.read(length)
+        if len(body) != length or self.headers.get("Transfer-Encoding") is not None:
+            raise ValueError("incomplete or ambiguous request body")
         data = json.loads(body)
         if not isinstance(data, dict):
             raise TypeError("JSON root must be an object")
@@ -181,6 +199,14 @@ class EngineHandler(BaseHTTPRequestHandler):
         return self.server.pairing_store.authenticate(installation_id, access_key)
 
     def do_POST(self) -> None:
+        try:
+            self._handle_post()
+        except OSError:
+            self._send_json(503, {"error": "storage_unavailable"})
+        except UnicodeError:
+            self._send_json(400, {"error": "invalid_request"})
+
+    def _handle_post(self) -> None:
         path = urlparse(self.path).path
         try:
             data = self._read_json()
@@ -189,6 +215,9 @@ class EngineHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/pairing/request":
+            if data:
+                self._send_json(400, {"error": "unknown_fields"})
+                return
             if not self.server.pairing_codes_enabled:
                 self._send_json(403, {"error": "pairing_disabled"})
                 return
@@ -208,6 +237,7 @@ class EngineHandler(BaseHTTPRequestHandler):
             if (
                 self.server.pairing_admin_code is None
                 or admin_code is None
+                or not admin_code.isascii()
                 or not secrets.compare_digest(
                     self.server.pairing_admin_code, admin_code
                 )
@@ -242,6 +272,8 @@ class EngineHandler(BaseHTTPRequestHandler):
                 installation_id is None
                 or old_access_key_text is None
                 or not isinstance(code, str)
+                or len(code) != 32
+                or not code.isascii()
                 or not isinstance(new_access_key_text, str)
             ):
                 self._send_json(400, {"error": "invalid_request"})
@@ -292,7 +324,7 @@ class EngineHandler(BaseHTTPRequestHandler):
             self._send_json(200, {"status": "rotated"})
             return
 
-        if path == "/pairing/enroll":
+        if path in {"/pairing/enroll", "/pairing/recover"}:
             code = data.get("pairing_code")
             installation_id = data.get("installation_id")
             access_key_text = data.get("access_key")
@@ -307,9 +339,11 @@ class EngineHandler(BaseHTTPRequestHandler):
                 return
             if (
                 not isinstance(code, str)
+                or len(code) != 32
+                or not code.isascii()
                 or not isinstance(installation_id, str)
                 or not isinstance(access_key_text, str)
-                or len(installation_id) > 128
+                or not 1 <= len(installation_id) <= 128
                 or (transaction_id is not None and not isinstance(transaction_id, str))
             ):
                 self._send_json(400, {"error": "invalid_request"})
@@ -330,7 +364,10 @@ class EngineHandler(BaseHTTPRequestHandler):
                     self._send_json(403, {"error": "pairing_window_expired"})
                     return
                 transaction_id = self.server.pairing_store.prepare_enrollment(
-                    code, installation_id, access_key
+                    code,
+                    installation_id,
+                    access_key,
+                    replace_existing=path == "/pairing/recover",
                 )
                 if transaction_id is None:
                     self._send_json(401, {"error": "pairing_not_valid"})

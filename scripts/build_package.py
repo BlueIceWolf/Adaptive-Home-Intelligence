@@ -8,6 +8,17 @@ ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "dist"
 
 
+def integration_files(source: Path) -> list[Path]:
+    files = list(source.glob("*.py"))
+    files.extend(source / name for name in ("manifest.json", "strings.json"))
+    files.extend(
+        source / "translations" / f"{language}.json" for language in ("de", "en")
+    )
+    if any(not path.is_file() or path.is_symlink() for path in files):
+        raise ValueError("Integration package source is missing or is a symbolic link")
+    return sorted(files)
+
+
 def create_integration_package() -> tuple[Path, str]:
     OUTPUT.mkdir(parents=True, exist_ok=True)
     source = ROOT / "integration" / "custom_components" / "adaptive_home_intelligence"
@@ -29,11 +40,7 @@ def create_integration_package() -> tuple[Path, str]:
                     f"{path.relative_to(source).as_posix()}"
                 ),
             )
-            for path in source.rglob("*")
-            if path.is_file()
-            and "__pycache__" not in path.parts
-            and path.suffix not in {".pyc", ".key", ".pem"}
-            and path.name not in {".env", ".DS_Store", "config.json", "pairings.json"}
+            for path in integration_files(source)
         ]
         files.append((ROOT / "LICENSE", "LICENSE"))
         for path, archive_path in sorted(files, key=lambda item: item[1]):
@@ -60,12 +67,8 @@ def check_versions() -> None:
             / "manifest.json"
         ).read_text(encoding="utf-8")
     )
-    app = (
-        ROOT / "apps" / "ahi_engine" / "config.yaml"
-    ).read_text(encoding="utf-8")
-    health = (
-        ROOT / "engine" / "health.py"
-    ).read_text(encoding="utf-8")
+    app = (ROOT / "apps" / "ahi_engine" / "config.yaml").read_text(encoding="utf-8")
+    health = (ROOT / "engine" / "health.py").read_text(encoding="utf-8")
     version = manifest["version"]
     if f'version: "{version}"' not in app:
         raise RuntimeError("Core and app versions differ")

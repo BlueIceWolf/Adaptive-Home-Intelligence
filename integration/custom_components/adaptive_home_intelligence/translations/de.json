@@ -34,22 +34,55 @@
     },
     "abort": {
       "invalid_discovery": "Die erkannte Engine ist ungultig.",
-      "already_configured": "Diese Engine ist bereits eingerichtet."
+      "already_configured": "Diese Engine ist bereits eingerichtet.",
+      "reauth_successful": "Erneute Kopplung erfolgreich.",
+      "unknown": "Der Konfigurationseintrag ist nicht mehr vorhanden."
     }
   },
   "entity": {
     "binary_sensor": {
-      "engine_reachable": {"name": "Engine erreichbar"},
-      "connection_authenticated": {"name": "Verbindung authentifiziert"}
+      "engine_reachable": {
+        "name": "Engine erreichbar"
+      },
+      "connection_authenticated": {
+        "name": "Verbindung authentifiziert"
+      }
     },
     "sensor": {
-      "engine_version": {"name": "Engine-Version"},
-      "core_version": {"name": "Core-Version"},
-      "protocol_version": {"name": "Protokollversion"},
-      "connection_status": {"name": "Verbindungsstatus"},
-      "last_successful_connection": {"name": "Letzte erfolgreiche Verbindung"},
-      "compatibility_status": {"name": "Kompatibilitatsstatus"},
-      "last_connection_error": {"name": "Letzter Verbindungsfehler"}
+      "engine_version": {
+        "name": "Engine-Version"
+      },
+      "core_version": {
+        "name": "Core-Version"
+      },
+      "protocol_version": {
+        "name": "Protokollversion"
+      },
+      "connection_status": {
+        "name": "Verbindungsstatus"
+      },
+      "last_successful_connection": {
+        "name": "Letzte erfolgreiche Verbindung"
+      },
+      "compatibility_status": {
+        "name": "Kompatibilitatsstatus"
+      },
+      "last_connection_error": {
+        "name": "Letzter Verbindungsfehler"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Engine-Adresse",
+        "data": {
+          "url": "HTTPS-Adresse der Engine"
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Gib eine gültige HTTPS-Basisadresse ohne Zugangsdaten ein."
     }
   }
 }

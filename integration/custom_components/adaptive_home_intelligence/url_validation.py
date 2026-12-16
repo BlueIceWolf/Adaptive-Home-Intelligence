@@ -2,6 +2,17 @@ import ipaddress
 from urllib.parse import urlsplit
 
 
+def discovery_https_url(host: str, port: int) -> str:
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        pass
+    else:
+        if address.version == 6:
+            host = f"[{host}]"
+    return validate_https_url(f"https://{host}:{port}")
+
+
 def validate_https_url(value: str) -> str:
     if not isinstance(value, str) or not value:
         raise ValueError("URL is required")

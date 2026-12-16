@@ -9,13 +9,21 @@ import uuid
 from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from zeroconf import IPVersion, ServiceInfo, Zeroconf
 
 LOGGER = logging.getLogger(__name__)
 SUPERVISOR_URL = "http://supervisor"
 SUPERVISOR_TIMEOUT_SECONDS = 5
+
+
+class _RejectRedirects(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+urlopen = build_opener(ProxyHandler({}), _RejectRedirects()).open
 
 
 def publish_zeroconf(engine_id: str, port: int) -> tuple[Zeroconf, ServiceInfo] | None:
@@ -70,7 +78,10 @@ def _supervisor_request(
         method=method,
     )
     with urlopen(request, timeout=SUPERVISOR_TIMEOUT_SECONDS) as response:
-        data = json.load(response)
+        body = response.read(64 * 1024 + 1)
+        if len(body) > 64 * 1024:
+            raise ValueError("Supervisor response exceeds size limit")
+        data = json.loads(body)
     if not isinstance(data, dict) or data.get("result") != "ok":
         raise ValueError("Supervisor returned an unsuccessful response")
     response_data = data.get("data")

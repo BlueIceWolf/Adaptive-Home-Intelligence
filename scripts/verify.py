@@ -5,7 +5,15 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-EXCLUDED_DIRECTORIES = {".git", ".venv", ".kioku", "dist", "build"}
+EXCLUDED_DIRECTORIES = {
+    ".git",
+    ".venv",
+    ".venv-linux",
+    ".test-python",
+    ".kioku",
+    "dist",
+    "build",
+}
 
 
 def _run(*arguments: str) -> None:
@@ -38,6 +46,14 @@ def _validate_json_and_yaml() -> None:
         json.loads(path.read_text(encoding="utf-8"))
     for path in yaml_files:
         yaml.safe_load(path.read_text(encoding="utf-8"))
+    workflows = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+    if {path.name for path in workflows} != {"ci.yml", "build.yml"}:
+        raise ValueError("Exactly the two manual workflows are required")
+    for path in workflows:
+        workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+        triggers = workflow.get("on", workflow.get(True))
+        if not isinstance(triggers, dict) or set(triggers) != {"workflow_dispatch"}:
+            raise ValueError(f"Workflow is not manual-only: {path.name}")
     print(f"Validated {len(json_files)} JSON and {len(yaml_files)} YAML files")
 
 

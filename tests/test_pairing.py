@@ -7,6 +7,49 @@ from engine.pairing import PAIRING_TTL_SECONDS, PairingStore
 
 
 class PairingTests(unittest.TestCase):
+    def test_recovery_requires_fresh_authorization_and_preserves_old_key_until_commit(
+        self,
+    ):
+        store = PairingStore()
+        old_key, new_key = bytes(range(32)), bytes(reversed(range(32)))
+        code, _ = store.create_pairing()
+        self.assertTrue(store.consume_pairing(code, "core-1", old_key))
+        self.assertIsNone(
+            store.prepare_enrollment(
+                "invalid", "core-1", new_key, replace_existing=True
+            )
+        )
+        code, _ = store.create_pairing()
+        self.assertIsNone(store.prepare_enrollment(code, "core-1", new_key))
+        transaction = store.prepare_enrollment(
+            code, "core-1", new_key, replace_existing=True
+        )
+        self.assertIsNotNone(transaction)
+        self.assertTrue(store.authenticate("core-1", old_key))
+        with (
+            patch.object(store, "_persist", side_effect=OSError("disk full")),
+            self.assertRaises(OSError),
+        ):
+            store.store_pending_key(transaction, new_key)
+        self.assertTrue(store.authenticate("core-1", old_key))
+        self.assertFalse(store.authenticate("core-1", new_key))
+        self.assertTrue(store.store_pending_key(transaction, new_key))
+        self.assertFalse(store.authenticate("core-1", old_key))
+        self.assertTrue(store.authenticate("core-1", new_key))
+
+    def test_failed_enrollment_persistence_rolls_back_transaction(self):
+        store = PairingStore()
+        code, _ = store.create_pairing()
+        key = bytes(range(32))
+        with (
+            patch.object(store, "_persist", side_effect=OSError("disk full")),
+            self.assertRaises(OSError),
+        ):
+            store.prepare_enrollment(code, "core-1", key)
+        self.assertEqual(store._pending, {})
+        transaction = store.prepare_enrollment(code, "core-1", key)
+        self.assertTrue(store.store_pending_key(transaction, key))
+
     def test_staged_pairing_requires_confirmation(self):
         store = PairingStore()
         code, _ = store.create_pairing()
@@ -29,9 +72,7 @@ class PairingTests(unittest.TestCase):
         )
         self.assertIsNotNone(transaction_id)
         self.assertTrue(
-            store.confirm_rotation(
-                transaction_id, "core-1", old_key, new_key
-            )
+            store.confirm_rotation(transaction_id, "core-1", old_key, new_key)
         )
         self.assertFalse(store.authenticate("core-1", old_key))
         self.assertTrue(store.authenticate("core-1", new_key))
@@ -59,7 +100,9 @@ class PairingTests(unittest.TestCase):
         with patch("engine.pairing.time.time", return_value=100.0):
             code, _ = store.create_pairing()
         self.assertFalse(store.consume_pairing("invalid", "core-1", key))
-        with patch("engine.pairing.time.time", return_value=100.0 + PAIRING_TTL_SECONDS):
+        with patch(
+            "engine.pairing.time.time", return_value=100.0 + PAIRING_TTL_SECONDS
+        ):
             self.assertFalse(store.consume_pairing(code, "core-1", key))
 
     def test_revoked_and_wrong_keys_fail(self):
@@ -115,9 +158,7 @@ class PairingTests(unittest.TestCase):
 
             restarted = PairingStore(path)
             self.assertTrue(
-                restarted.confirm_rotation(
-                    transaction, "core-1", old_key, new_key
-                )
+                restarted.confirm_rotation(transaction, "core-1", old_key, new_key)
             )
             self.assertTrue(restarted.authenticate("core-1", new_key))
 

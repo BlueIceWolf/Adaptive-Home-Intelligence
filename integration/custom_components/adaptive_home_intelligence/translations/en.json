@@ -34,22 +34,55 @@
     },
     "abort": {
       "invalid_discovery": "The discovered Engine is invalid.",
-      "already_configured": "This Engine is already configured."
+      "already_configured": "This Engine is already configured.",
+      "reauth_successful": "Reauthentication successful.",
+      "unknown": "The configuration entry no longer exists."
     }
   },
   "entity": {
     "binary_sensor": {
-      "engine_reachable": {"name": "Engine reachable"},
-      "connection_authenticated": {"name": "Connection authenticated"}
+      "engine_reachable": {
+        "name": "Engine reachable"
+      },
+      "connection_authenticated": {
+        "name": "Connection authenticated"
+      }
     },
     "sensor": {
-      "engine_version": {"name": "Engine version"},
-      "core_version": {"name": "Core version"},
-      "protocol_version": {"name": "Protocol version"},
-      "connection_status": {"name": "Connection status"},
-      "last_successful_connection": {"name": "Last successful connection"},
-      "compatibility_status": {"name": "Compatibility status"},
-      "last_connection_error": {"name": "Last connection error"}
+      "engine_version": {
+        "name": "Engine version"
+      },
+      "core_version": {
+        "name": "Core version"
+      },
+      "protocol_version": {
+        "name": "Protocol version"
+      },
+      "connection_status": {
+        "name": "Connection status"
+      },
+      "last_successful_connection": {
+        "name": "Last successful connection"
+      },
+      "compatibility_status": {
+        "name": "Compatibility status"
+      },
+      "last_connection_error": {
+        "name": "Last connection error"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Engine address",
+        "data": {
+          "url": "Engine HTTPS URL"
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Enter a valid HTTPS base URL without credentials."
     }
   }
 }

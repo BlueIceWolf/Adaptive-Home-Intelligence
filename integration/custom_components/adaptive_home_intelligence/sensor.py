@@ -1,4 +1,4 @@
-from homeassistant.components.sensor import SensorDeviceClass
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -26,7 +26,7 @@ async def async_setup_entry(
     )
 
 
-class AHIEngineVersion(CoordinatorEntity):
+class AHIEngineVersion(CoordinatorEntity, SensorEntity):
     _attr_has_entity_name = True
     _attr_translation_key = "engine_version"
 
@@ -42,7 +42,7 @@ class AHIEngineVersion(CoordinatorEntity):
         return data.get("engine_version")
 
 
-class AHICoreVersion(CoordinatorEntity):
+class AHICoreVersion(CoordinatorEntity, SensorEntity):
     _attr_has_entity_name = True
     _attr_translation_key = "core_version"
 
@@ -55,7 +55,7 @@ class AHICoreVersion(CoordinatorEntity):
         return CORE_VERSION
 
 
-class AHIProtocolVersion(CoordinatorEntity):
+class AHIProtocolVersion(CoordinatorEntity, SensorEntity):
     _attr_has_entity_name = True
     _attr_translation_key = "protocol_version"
 
@@ -78,7 +78,7 @@ class AHIProtocolVersion(CoordinatorEntity):
         return None
 
 
-class AHIConnectionStatus(CoordinatorEntity):
+class AHIConnectionStatus(CoordinatorEntity, SensorEntity):
     _attr_has_entity_name = True
     _attr_translation_key = "connection_status"
 
@@ -95,7 +95,7 @@ class AHIConnectionStatus(CoordinatorEntity):
         return "unknown"
 
 
-class AHILastSuccessfulConnection(CoordinatorEntity):
+class AHILastSuccessfulConnection(CoordinatorEntity, SensorEntity):
     _attr_has_entity_name = True
     _attr_translation_key = "last_successful_connection"
     _attr_device_class = SensorDeviceClass.TIMESTAMP
@@ -109,7 +109,7 @@ class AHILastSuccessfulConnection(CoordinatorEntity):
         return getattr(self.coordinator, "last_successful_update", None)
 
 
-class AHICompatibilityStatus(CoordinatorEntity):
+class AHICompatibilityStatus(CoordinatorEntity, SensorEntity):
     _attr_has_entity_name = True
     _attr_translation_key = "compatibility_status"
 
@@ -128,7 +128,7 @@ class AHICompatibilityStatus(CoordinatorEntity):
         return "incompatible"
 
 
-class AHILastConnectionError(CoordinatorEntity):
+class AHILastConnectionError(CoordinatorEntity, SensorEntity):
     _attr_has_entity_name = True
     _attr_translation_key = "last_connection_error"
 

@@ -1,6 +1,6 @@
 # Home Assistant OS acceptance checklist
 
-Run this checklist only on a disposable test Home Assistant OS installation after the branch and its matching container image are available. The branch is not merged into `main`, the image is not published, and none of these steps are marked as passed.
+Run this checklist only on a disposable test Home Assistant OS installation after the branch and its matching container image are available. Use the branch-specific repository URL in [installation.md](installation.md). Public image retrieval is currently blocked (`denied`), and none of these steps are marked as passed. See [the current verification record](verification-phase-2.3.md) before beginning.
 
 Record the HA OS/Core version, app image digest, Core/Engine/protocol versions, date, and evidence (redacted logs/screenshots) for every row. Do not include pairing codes, permanent keys, Supervisor tokens, or private-key contents in the evidence.
 
@@ -27,3 +27,7 @@ Record the HA OS/Core version, app image digest, Core/Engine/protocol versions, 
 | Restore data | Restored Engine ID/certificate/credentials operate as expected or explicitly require re-pairing | Restore log and connection result | Not run |
 
 Any failed, skipped, or environment-blocked item remains open. Do not mark the app installable or release-ready until the relevant installation, upgrade, pairing, restart, and recovery paths pass.
+
+## Persistence and interruption gate
+
+In addition to network interruption, interrupt Core after the Engine confirms enrollment but before the config entry is durably saved. Inject a Core storage failure and repeat for reauthentication/rotation. Verify that the credential can be recovered or expires/revokes safely; check both the Engine store and restored HA entry. This gate has not passed. The current flow confirms enrollment before creating/updating the HA entry, so it must not be described as a completed distributed persistence transaction.

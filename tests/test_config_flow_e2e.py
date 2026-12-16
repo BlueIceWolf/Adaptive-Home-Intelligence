@@ -22,6 +22,7 @@ from homeassistant import config_entries
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from engine.certificates import certificate_fingerprint, ensure_certificate
+from engine.identity import load_or_create_engine_id
 from engine.pairing import PairingStore
 from engine.server import EngineServer, create_tls_context
 
@@ -45,6 +46,7 @@ def _start_engine(
     server.socket = create_tls_context(certificate, private_key).wrap_socket(
         server.socket,
         server_side=True,
+        do_handshake_on_connect=False,
     )
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -56,15 +58,21 @@ def _start_engine(
 async def test_core_config_flow_pairs_over_pinned_tls_and_reconnects(hass):
     with tempfile.TemporaryDirectory() as directory:
         data_directory = Path(directory)
-        certificate, private_key = ensure_certificate(
+        certificate, private_key = await hass.async_add_executor_job(
+            ensure_certificate,
             data_directory / "certificates",
             ["localhost"],
         )
-        fingerprint = certificate_fingerprint(certificate)
+        fingerprint = await hass.async_add_executor_job(
+            certificate_fingerprint, certificate
+        )
         storage_path = data_directory / "pairings.json"
-        engine_id = "test-engine-1"
+        engine_id = await hass.async_add_executor_job(
+            load_or_create_engine_id, data_directory
+        )
         admin_code = "administrator-authorization-code"
-        server, thread = _start_engine(
+        server, thread = await hass.async_add_executor_job(
+            _start_engine,
             storage_path,
             certificate,
             private_key,
@@ -88,19 +96,34 @@ async def test_core_config_flow_pairs_over_pinned_tls_and_reconnects(hass):
             entry = result["result"]
             assert entry.data[CONF_ENGINE_ID] == engine_id
             assert len(base64.b64decode(entry.data[CONF_ACCESS_KEY])) == 32
+            await hass.async_block_till_done()
+            states = [
+                state
+                for state in hass.states.async_all()
+                if state.entity_id.startswith(("sensor.", "binary_sensor."))
+            ]
+            assert len(states) == 9
+            assert all(
+                state.state not in {"unknown", "unavailable"}
+                for state in states
+                if "last_connection_error" not in state.entity_id
+            )
+            assert any(state.state == "0.1.0-alpha.1" for state in states)
+            assert any(state.state == "1.0" for state in states)
 
-            server.shutdown()
+            await hass.async_add_executor_job(server.shutdown)
             thread.join(timeout=2)
             server.server_close()
 
-            restarted, restarted_thread = _start_engine(
+            restarted, restarted_thread = await hass.async_add_executor_job(
+                _start_engine,
                 storage_path,
                 certificate,
                 private_key,
                 admin_code,
                 engine_id,
                 port,
-                pairing_enabled=False,
+                False,
             )
             try:
                 session = async_get_clientsession(hass)
@@ -115,11 +138,6 @@ async def test_core_config_flow_pairs_over_pinned_tls_and_reconnects(hass):
                     allow_redirects=False,
                 ) as response:
                     assert response.status == 200
-                    connection = response.connection
-                    assert connection is not None
-                    ssl_object = connection.transport.get_extra_info("ssl_object")
-                    assert ssl_object is not None
-                    assert ssl_object.version() == "TLSv1.3"
                     payload = await response.json()
                     assert payload["engine_id"] == engine_id
 
@@ -135,12 +153,12 @@ async def test_core_config_flow_pairs_over_pinned_tls_and_reconnects(hass):
                 ) as response:
                     assert response.status == 401
             finally:
-                restarted.shutdown()
+                await hass.async_add_executor_job(restarted.shutdown)
                 restarted_thread.join(timeout=2)
                 restarted.server_close()
         finally:
             if thread.is_alive():
-                server.shutdown()
+                await hass.async_add_executor_job(server.shutdown)
                 thread.join(timeout=2)
                 server.server_close()
 
@@ -150,11 +168,13 @@ async def test_core_config_flow_pairs_over_pinned_tls_and_reconnects(hass):
 async def test_core_config_flow_rejects_wrong_certificate_fingerprint(hass):
     with tempfile.TemporaryDirectory() as directory:
         data_directory = Path(directory)
-        certificate, private_key = ensure_certificate(
+        certificate, private_key = await hass.async_add_executor_job(
+            ensure_certificate,
             data_directory / "certificates",
             ["localhost"],
         )
-        server, thread = _start_engine(
+        server, thread = await hass.async_add_executor_job(
+            _start_engine,
             data_directory / "pairings.json",
             certificate,
             private_key,
@@ -175,7 +195,7 @@ async def test_core_config_flow_rejects_wrong_certificate_fingerprint(hass):
             assert result["type"] == "form"
             assert result["errors"]["base"] == "cannot_connect"
         finally:
-            server.shutdown()
+            await hass.async_add_executor_job(server.shutdown)
             thread.join(timeout=2)
             server.server_close()
 

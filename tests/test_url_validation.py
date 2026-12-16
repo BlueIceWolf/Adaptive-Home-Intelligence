@@ -18,6 +18,12 @@ validate_https_url = module.validate_https_url
 
 
 class URLValidationTests(unittest.TestCase):
+    def test_discovery_formats_ipv6_literal(self):
+        self.assertEqual(
+            module.discovery_https_url("2001:db8::1", 8443),
+            "https://[2001:db8::1]:8443",
+        )
+
     def test_accepts_https_host_port_and_ipv6(self):
         self.assertEqual(
             validate_https_url("https://engine.local:8443"),

@@ -9,6 +9,39 @@ from scripts import build_package
 
 
 class PackageTests(unittest.TestCase):
+    def test_local_configuration_and_editor_files_are_excluded(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory)
+            (source / "translations").mkdir()
+            for name in (
+                "manifest.json",
+                "strings.json",
+                "translations/en.json",
+                "translations/de.json",
+            ):
+                (source / name).write_text("{}", encoding="utf-8")
+            for name in (
+                ".env",
+                "credentials.json",
+                "options.yaml",
+                "server.key",
+                "module.pyc",
+            ):
+                (source / name).write_text("secret", encoding="utf-8")
+            names = {
+                path.relative_to(source).as_posix()
+                for path in build_package.integration_files(source)
+            }
+            self.assertEqual(
+                names,
+                {
+                    "manifest.json",
+                    "strings.json",
+                    "translations/en.json",
+                    "translations/de.json",
+                },
+            )
+
     def test_archive_has_complete_clean_installable_contents(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             with patch.object(build_package, "OUTPUT", Path(directory)):
@@ -20,21 +53,24 @@ class PackageTests(unittest.TestCase):
 
             with zipfile.ZipFile(archive) as package:
                 names = set(package.namelist())
-                source = (
-                    build_package.ROOT
-                    / "integration"
-                    / "custom_components"
-                    / "adaptive_home_intelligence"
-                )
                 expected_names = {
-                    "custom_components/adaptive_home_intelligence/"
-                    f"{path.relative_to(source).as_posix()}"
-                    for path in source.rglob("*")
-                    if path.is_file()
-                    and "__pycache__" not in path.parts
-                    and path.suffix not in {".pyc", ".key", ".pem"}
-                    and path.name
-                    not in {".env", ".DS_Store", "config.json", "pairings.json"}
+                    "custom_components/adaptive_home_intelligence/" + name
+                    for name in (
+                        "__init__.py",
+                        "binary_sensor.py",
+                        "config_flow.py",
+                        "const.py",
+                        "coordinator.py",
+                        "diagnostics.py",
+                        "options_flow.py",
+                        "protocol.py",
+                        "sensor.py",
+                        "url_validation.py",
+                        "manifest.json",
+                        "strings.json",
+                        "translations/en.json",
+                        "translations/de.json",
+                    )
                 }
                 expected_names.add("LICENSE")
                 self.assertEqual(names, expected_names)

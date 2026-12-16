@@ -14,4 +14,8 @@
 - Harden pairing to opt-in, add staged enrollment and key rotation, enforce HTTPS URL validation, persist Engine identity and certificates, and add secure status entities.
 - Correct Supervisor discovery ordering and response parsing, align the Engine image entrypoint, and prepare deterministic integration packaging and local verification.
 
+- Correct the Linux test Python version, sensor entity inheritance, health schema and IPv6 discovery URLs.
+- Bound client responses and connection lifetimes, prevent Supervisor token forwarding through redirects, and roll back failed enrollment persistence.
+- Add explicit administrator-authorized credential recovery, package allowlisting, tested-image transfer checks and regression coverage.
+
 No software release has been published.

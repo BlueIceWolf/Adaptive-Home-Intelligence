@@ -7,6 +7,8 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from engine.storage import JsonStore
+
 PAIRING_TTL_SECONDS = 300
 
 
@@ -45,6 +47,7 @@ class PairingStore:
         self._pairings: dict[str, PairingSecret] = {}
         self._credentials: dict[str, Credential] = {}
         self._pending: dict[str, tuple[str, str, str, float]] = {}
+        self._recovery_pending: set[str] = set()
         self._rotation_pending: dict[str, tuple[str, str, str, float]] = {}
         self._rotation_completed: dict[str, tuple[str, str, float]] = {}
         self._storage_path = storage_path
@@ -94,6 +97,8 @@ class PairingStore:
                             key_hash,
                             float(expires_at),
                         )
+                        if item.get("replace_existing") is True:
+                            self._recovery_pending.add(transaction_id)
             rotations = data.get("rotation_pending")
             if isinstance(rotations, dict):
                 for transaction_id, item in rotations.items():
@@ -152,6 +157,7 @@ class PairingStore:
                     "installation_id": installation_id,
                     "key_hash": key_hash,
                     "expires_at": expires_at,
+                    "replace_existing": transaction_id in self._recovery_pending,
                 }
                 for transaction_id, (
                     code_hash,
@@ -187,22 +193,17 @@ class PairingStore:
                 ) in self._rotation_completed.items()
             },
         }
-        temporary = self._storage_path.with_suffix(".tmp")
-        os.makedirs(self._storage_path.parent, exist_ok=True)
-        with temporary.open("w", encoding="utf-8") as handle:
-            json.dump(data, handle, sort_keys=True)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.chmod(temporary, 0o600)
-        temporary.replace(self._storage_path)
-        os.chmod(self._storage_path, 0o600)
+        JsonStore(self._storage_path).write(data)
 
     def create_pairing(self, code: str | None = None) -> tuple[str, float]:
         code = code or generate_pairing_code()
         expires_at = time.time() + PAIRING_TTL_SECONDS
         with self._lock:
             self.remove_expired_pairings_locked(time.time())
-            if len(self._pairings) >= 8:
+            if (
+                len(self._pairings) + len(self._pending) + len(self._rotation_pending)
+                >= 8
+            ):
                 raise RuntimeError("Too many open pairing requests")
             self._pairings[digest(code)] = PairingSecret(digest(code), expires_at)
         return code, expires_at
@@ -222,6 +223,7 @@ class PairingStore:
         ]
         for transaction_id in pending_expired:
             del self._pending[transaction_id]
+            self._recovery_pending.discard(transaction_id)
         rotation_expired = [
             transaction_id
             for transaction_id, (_, _, _, expires_at) in self._rotation_pending.items()
@@ -244,7 +246,12 @@ class PairingStore:
         )
 
     def prepare_enrollment(
-        self, code: str, installation_id: str, access_key: bytes
+        self,
+        code: str,
+        installation_id: str,
+        access_key: bytes,
+        *,
+        replace_existing: bool = False,
     ) -> str | None:
         code_hash = digest(code)
         with self._lock:
@@ -253,7 +260,7 @@ class PairingStore:
             pairing = self._pairings.get(code_hash)
             if pairing is None or now >= pairing.expires_at:
                 return None
-            if installation_id in self._credentials:
+            if installation_id in self._credentials and not replace_existing:
                 return None
             transaction_id = secrets.token_urlsafe(32)
             self._pending[transaction_id] = (
@@ -262,17 +269,19 @@ class PairingStore:
                 digest(access_key),
                 now + 300,
             )
+            if replace_existing:
+                self._recovery_pending.add(transaction_id)
             del self._pairings[code_hash]
             try:
                 self._persist()
             except Exception:
+                del self._pending[transaction_id]
+                self._recovery_pending.discard(transaction_id)
                 self._pairings[code_hash] = pairing
                 raise
             return transaction_id
 
-    def store_pending_key(
-        self, transaction_id: str, access_key: bytes
-    ) -> bool:
+    def store_pending_key(self, transaction_id: str, access_key: bytes) -> bool:
         with self._lock:
             now = time.time()
             self.remove_expired_pairings_locked(now)
@@ -280,13 +289,19 @@ class PairingStore:
             if pending is None:
                 return False
             _code_hash, installation_id, key_hash_pending, expires_at = pending
-            if now >= expires_at or installation_id in self._credentials:
+            replacing = transaction_id in self._recovery_pending
+            if now >= expires_at or (
+                installation_id in self._credentials and not replacing
+            ):
                 del self._pending[transaction_id]
+                self._recovery_pending.discard(transaction_id)
                 return False
             if not secrets.compare_digest(key_hash_pending, digest(access_key)):
                 del self._pending[transaction_id]
+                self._recovery_pending.discard(transaction_id)
                 return False
             key_hash = digest(access_key)
+            previous = self._credentials.get(installation_id)
             credential = Credential(
                 installation_id=installation_id,
                 key_hash=key_hash,
@@ -297,9 +312,13 @@ class PairingStore:
             try:
                 self._persist()
             except Exception:
-                del self._credentials[installation_id]
+                if previous is None:
+                    del self._credentials[installation_id]
+                else:
+                    self._credentials[installation_id] = previous
                 self._pending[transaction_id] = pending
                 raise
+            self._recovery_pending.discard(transaction_id)
             return True
 
     def rotate_key(self, installation_id: str, access_key: bytes) -> bool:
@@ -339,9 +358,7 @@ class PairingStore:
             credential = self._credentials.get(installation_id)
             if credential is None or credential.revoked:
                 return None
-            if not secrets.compare_digest(
-                credential.key_hash, digest(old_access_key)
-            ):
+            if not secrets.compare_digest(credential.key_hash, digest(old_access_key)):
                 return None
             del self._pairings[code_hash]
             transaction_id = secrets.token_urlsafe(32)
@@ -417,7 +434,9 @@ class PairingStore:
                 raise
             return True
 
-    def consume_pairing(self, code: str, installation_id: str, access_key: bytes) -> bool:
+    def consume_pairing(
+        self, code: str, installation_id: str, access_key: bytes
+    ) -> bool:
         code_hash = digest(code)
         key_hash = digest(access_key)
         with self._lock:

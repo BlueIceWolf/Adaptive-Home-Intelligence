@@ -33,7 +33,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: "3.14"
       - name: Install test dependencies
         run: python -m pip install --disable-pip-version-check -r requirements-dev.txt
       - name: Verify repository and build integration package
@@ -76,12 +76,23 @@ jobs:
           name: ahi-alpha-packages
           path: dist/adaptive_home_intelligence-*.zip*
           if-no-files-found: error
+      - name: Record tested image identities and archive checksums
+        if: inputs.publish_container
+        run: |
+          for architecture in amd64 arm64; do
+            image="ghcr.io/blueicewolf/ahi-engine:0.1.0-alpha.1-$architecture"
+            printf '%s %s %s\n' "$image" \
+              "$(docker image inspect --format '{{.Id}}' "$image")" \
+              "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image")"
+          done > dist/images/tested-images.txt
+          cd dist/images
+          sha256sum *.tar.gz tested-images.txt > SHA256SUMS
       - name: Upload tested container images
         if: inputs.publish_container
         uses: actions/upload-artifact@v4
         with:
           name: ahi-tested-container-images
-          path: dist/images/*.tar.gz
+          path: dist/images/*
           if-no-files-found: error
 
   publish:
@@ -100,8 +111,13 @@ jobs:
           path: images
       - name: Load the exact tested images
         run: |
+          (cd images && sha256sum --check SHA256SUMS)
           gzip -dc images/ahi-engine-amd64.tar.gz | docker load
           gzip -dc images/ahi-engine-arm64.tar.gz | docker load
+          while read -r tag expected_id expected_platform; do
+            test "$(docker image inspect --format '{{.Id}}' "$tag")" = "$expected_id"
+            test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$tag")" = "$expected_platform"
+          done < images/tested-images.txt
       - name: Log in to GHCR
         uses: docker/login-action@v3
         with:

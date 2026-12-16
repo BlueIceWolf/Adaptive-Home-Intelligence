@@ -53,9 +53,7 @@ def _runtime_settings(
     )
 
 
-def _check_health(
-    port: int, engine_id: str, certificate: Path
-) -> None:
+def _check_health(port: int, engine_id: str, certificate: Path) -> None:
     verify_local_health(port, engine_id, certificate)
 
 
@@ -65,16 +63,14 @@ def run() -> None:
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
     data_directory = Path(os.getenv("AHI_DATA_DIR", "/data"))
-    host, port, pairing_enabled, pairing_code, supervisor_token = (
-        _runtime_settings(data_directory)
+    host, port, pairing_enabled, pairing_code, supervisor_token = _runtime_settings(
+        data_directory
     )
     engine_id = load_or_create_engine_id(data_directory)
     certificate_directory = data_directory / "certificates"
     hostname = os.getenv("AHI_HOSTNAME", "localhost")
 
-    certificate, private_key = ensure_certificate(
-        certificate_directory, [hostname]
-    )
+    certificate, private_key = ensure_certificate(certificate_directory, [hostname])
     if pairing_enabled and pairing_code is None:
         pairing_code = generate_pairing_code()
         LOGGER.warning(
@@ -98,7 +94,7 @@ def run() -> None:
     )
     server.socket.settimeout(10)
     server.socket = create_tls_context(certificate, private_key).wrap_socket(
-        server.socket, server_side=True
+        server.socket, server_side=True, do_handshake_on_connect=False
     )
 
     stop_event = threading.Event()

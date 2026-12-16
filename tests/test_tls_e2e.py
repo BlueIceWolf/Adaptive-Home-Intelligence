@@ -1,5 +1,6 @@
 import base64
 import json
+import socket
 import ssl
 import tempfile
 import unittest
@@ -55,6 +56,7 @@ class TlsEndToEndTests(unittest.TestCase):
         server.socket = create_tls_context(certificate, private_key).wrap_socket(
             server.socket,
             server_side=True,
+            do_handshake_on_connect=False,
         )
         thread = Thread(target=server.serve_forever, daemon=True)
         thread.start()
@@ -93,8 +95,12 @@ class TlsEndToEndTests(unittest.TestCase):
         return response.status, data, tls_version
 
     def _restart(self, *, pairing_enabled: bool) -> None:
-        certificate = Path(self.temporary_directory.name) / "certificates" / "server.crt"
-        private_key = Path(self.temporary_directory.name) / "certificates" / "server.key"
+        certificate = (
+            Path(self.temporary_directory.name) / "certificates" / "server.crt"
+        )
+        private_key = (
+            Path(self.temporary_directory.name) / "certificates" / "server.key"
+        )
         self._stop_server()
         self.server, self.thread = self._start_server(
             certificate,
@@ -108,7 +114,6 @@ class TlsEndToEndTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(health["engine_id"], self.engine_id)
         self.assertEqual(tls_version, "TLSv1.3")
-
         status, authorization, _ = self._request(
             "POST",
             "/pairing/request",
@@ -216,6 +221,70 @@ class TlsEndToEndTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(protocol["engine_id"], self.engine_id)
         self.assertEqual(tls_version, "TLSv1.3")
+
+    def test_incomplete_handshake_does_not_block_health(self) -> None:
+        with socket.create_connection(("127.0.0.1", self.port), timeout=2):
+            status, health, _ = self._request("GET", "/health")
+        self.assertEqual(status, 200)
+        self.assertEqual(health["engine_id"], self.engine_id)
+
+    def test_authorized_recovery_replaces_lost_or_revoked_key(self) -> None:
+        old_key = bytes(range(32))
+        code, _ = self.server.pairing_store.create_pairing()
+        self.assertTrue(
+            self.server.pairing_store.consume_pairing(code, "core-1", old_key)
+        )
+        self.assertTrue(self.server.pairing_store.revoke("core-1"))
+        status, authorization, _ = self._request(
+            "POST",
+            "/pairing/request",
+            {},
+            {"X-AHI-Pairing-Code": self.admin_code},
+        )
+        self.assertEqual(status, 201)
+        key_text = base64.b64encode(bytes(reversed(range(32)))).decode("ascii")
+        payload = {
+            "pairing_code": authorization["pairing_code"],
+            "installation_id": "core-1",
+            "access_key": key_text,
+        }
+        status, pending, _ = self._request("POST", "/pairing/recover", payload)
+        self.assertEqual(status, 202)
+        self._restart(pairing_enabled=False)
+        payload["transaction_id"] = pending["transaction_id"]
+        status, _, _ = self._request("POST", "/pairing/recover", payload)
+        self.assertEqual(status, 200)
+        for access_key, expected_status in (
+            (key_text, 200),
+            (base64.b64encode(old_key).decode(), 401),
+        ):
+            status, _, _ = self._request(
+                "GET",
+                "/protocol",
+                headers={
+                    "X-AHI-Installation-ID": "core-1",
+                    "X-AHI-Access-Key": access_key,
+                },
+            )
+            self.assertEqual(status, expected_status)
+        status, _, _ = self._request(
+            "POST",
+            "/pairing/recover",
+            {
+                "pairing_code": "0" * 32,
+                "installation_id": "core-1",
+                "access_key": key_text,
+            },
+        )
+        self.assertEqual(status, 403)
+
+    def test_untrusted_certificate_is_rejected(self) -> None:
+        connection = HTTPSConnection("127.0.0.1", self.port, timeout=2)
+        try:
+            with self.assertRaises(ssl.SSLCertVerificationError):
+                connection.request("GET", "/health")
+        finally:
+            connection.close()
 
 
 if __name__ == "__main__":

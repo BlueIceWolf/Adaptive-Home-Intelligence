@@ -64,6 +64,9 @@ PY
 
 docker exec --user 10001 "$name" sh -c \
   'test "$(id -u)" -eq 10001 && test -w /data && touch /data/.smoke-write && rm /data/.smoke-write'
+test "$(docker exec "$name" awk '/^Uid:/ {print $2}' /proc/1/status)" = "10001"
+docker exec "$name" sh -c 'tr "\000" " " < /proc/1/cmdline' | grep -q 'python3 -m engine'
+test "$(docker exec "$name" stat -c '%a' /data)" = "700"
 test "$(docker exec "$name" stat -c '%a' /data/engine_identity.json)" = "600"
 test "$(docker exec "$name" stat -c '%a' /data/certificates/server.key)" = "600"
 
