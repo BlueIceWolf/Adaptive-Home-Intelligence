@@ -1,10 +1,11 @@
 import hashlib
 import json
 import os
+import re
 import secrets
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 from engine.storage import JsonStore
@@ -41,6 +42,16 @@ class Credential:
     key_hash_previous: str | None = None
 
 
+@dataclass(frozen=True)
+class PairingTransaction:
+    installation_id: str
+    key_hash: str
+    previous_hash: str | None
+    mode: str
+    state: str
+    expires_at: float
+
+
 class PairingStore:
     def __init__(self, storage_path: Path | None = None) -> None:
         self._lock = threading.Lock()
@@ -50,6 +61,7 @@ class PairingStore:
         self._recovery_pending: set[str] = set()
         self._rotation_pending: dict[str, tuple[str, str, str, float]] = {}
         self._rotation_completed: dict[str, tuple[str, str, float]] = {}
+        self._transactions: dict[str, PairingTransaction] = {}
         self._storage_path = storage_path
         if storage_path is not None:
             storage_path.parent.mkdir(parents=True, exist_ok=True)
@@ -61,7 +73,7 @@ class PairingStore:
         os.chmod(self._storage_path, 0o600)
         with self._storage_path.open("r", encoding="utf-8") as handle:
             data = json.load(handle)
-        if not isinstance(data, dict) or data.get("format_version") not in (1, 2):
+        if not isinstance(data, dict) or data.get("format_version") not in (1, 2, 3):
             raise ValueError("Unsupported pairing storage format")
         credentials = data.get("credentials")
         if not isinstance(credentials, dict):
@@ -74,7 +86,7 @@ class PairingStore:
                     protocol_major=1,
                     revoked=False,
                 )
-        if data.get("format_version") == 2:
+        if data.get("format_version") in (2, 3):
             pending = data.get("pending")
             if isinstance(pending, dict):
                 for transaction_id, item in pending.items():
@@ -141,11 +153,39 @@ class PairingStore:
                             float(expires_at),
                         )
 
+        if data.get("format_version") == 3:
+            for installation_id, key_hash in data.get("revoked", {}).items():
+                self._credentials[installation_id] = Credential(
+                    installation_id, key_hash, 1, revoked=True
+                )
+            for transaction_id, item in data.get("transactions", {}).items():
+                transaction = PairingTransaction(**item)
+                if (
+                    not re.fullmatch(r"[A-Za-z0-9_-]{32,128}", transaction_id)
+                    or not isinstance(transaction.installation_id, str)
+                    or not 1 <= len(transaction.installation_id) <= 128
+                    or not re.fullmatch(r"[a-f0-9]{64}", transaction.key_hash)
+                    or transaction.mode not in {"enroll", "recover", "rotate"}
+                    or transaction.state not in {"prepared", "committed", "cancelled"}
+                    or not isinstance(transaction.expires_at, (int, float))
+                ):
+                    raise ValueError("Invalid stored pairing transaction")
+                self._transactions[transaction_id] = transaction
+
     def _persist(self) -> None:
         if self._storage_path is None:
             return
         data = {
-            "format_version": 2,
+            "format_version": 3,
+            "revoked": {
+                installation_id: credential.key_hash
+                for installation_id, credential in self._credentials.items()
+                if credential.revoked
+            },
+            "transactions": {
+                transaction_id: asdict(transaction)
+                for transaction_id, transaction in self._transactions.items()
+            },
             "credentials": {
                 installation_id: credential.key_hash
                 for installation_id, credential in self._credentials.items()
@@ -194,6 +234,208 @@ class PairingStore:
             },
         }
         JsonStore(self._storage_path).write(data)
+
+    def _credential_revision(self, installation_id: str) -> str | None:
+        credential = self._credentials.get(installation_id)
+        if credential is None:
+            return None
+        return ("revoked:" if credential.revoked else "active:") + credential.key_hash
+
+    def prepare_transaction(
+        self,
+        transaction_id: str,
+        installation_id: str,
+        access_key: bytes,
+        mode: str,
+        old_access_key: bytes | None = None,
+    ) -> str | None:
+        if (
+            not re.fullmatch(r"[A-Za-z0-9_-]{32,128}", transaction_id)
+            or not 1 <= len(installation_id) <= 128
+            or len(access_key) != 32
+            or mode not in {"enroll", "recover", "rotate"}
+        ):
+            return None
+        with self._lock:
+            existing = self._transactions.get(transaction_id)
+            key_hash = digest(access_key)
+            if existing is not None:
+                if (
+                    existing.installation_id != installation_id
+                    or existing.key_hash != key_hash
+                    or existing.mode != mode
+                ):
+                    return None
+                return existing.state
+            credential = self._credentials.get(installation_id)
+            if mode == "enroll" and credential is not None:
+                return None
+            if mode == "rotate" and (
+                credential is None
+                or credential.revoked
+                or old_access_key is None
+                or not secrets.compare_digest(
+                    credential.key_hash, digest(old_access_key)
+                )
+            ):
+                return None
+            now = time.time()
+            self._transactions = {
+                key: item
+                for key, item in self._transactions.items()
+                if item.state == "committed" or item.expires_at > now
+            }
+            if len(self._transactions) >= 128:
+                raise RuntimeError("Too many pairing transactions")
+            self._transactions[transaction_id] = PairingTransaction(
+                installation_id,
+                key_hash,
+                self._credential_revision(installation_id),
+                mode,
+                "prepared",
+                now + PAIRING_TTL_SECONDS,
+            )
+            try:
+                self._persist()
+            except Exception:
+                del self._transactions[transaction_id]
+                raise
+            return "prepared"
+
+    def transaction_status(
+        self, transaction_id: str, installation_id: str, access_key: bytes
+    ) -> str | None:
+        with self._lock:
+            item = self._transactions.get(transaction_id)
+            if (
+                item is None
+                or item.installation_id != installation_id
+                or not secrets.compare_digest(item.key_hash, digest(access_key))
+            ):
+                return None
+            if item.state == "prepared" and time.time() >= item.expires_at:
+                return "expired"
+            if (
+                item.state == "prepared"
+                and self._credential_revision(installation_id) != item.previous_hash
+            ):
+                return "cancelled"
+            return item.state
+
+    def commit_transaction(
+        self, transaction_id: str, installation_id: str, access_key: bytes
+    ) -> bool:
+        with self._lock:
+            item = self._transactions.get(transaction_id)
+            key_hash = digest(access_key)
+            if (
+                item is None
+                or item.installation_id != installation_id
+                or not secrets.compare_digest(item.key_hash, key_hash)
+            ):
+                return False
+            credential = self._credentials.get(installation_id)
+            if item.state == "committed":
+                return (
+                    credential is not None
+                    and not credential.revoked
+                    and secrets.compare_digest(credential.key_hash, key_hash)
+                )
+            if (
+                item.state != "prepared"
+                or time.time() >= item.expires_at
+                or self._credential_revision(installation_id) != item.previous_hash
+            ):
+                return False
+            transactions = dict(self._transactions)
+            self._transactions = {
+                key: value
+                for key, value in self._transactions.items()
+                if value.installation_id != installation_id or key == transaction_id
+            }
+            self._transactions[transaction_id] = replace(item, state="committed")
+            self._credentials[installation_id] = Credential(
+                installation_id, key_hash, 1
+            )
+            try:
+                self._persist()
+            except Exception:
+                self._transactions = transactions
+                if credential is None:
+                    del self._credentials[installation_id]
+                else:
+                    self._credentials[installation_id] = credential
+                raise
+            return True
+
+    def cancel_transaction(
+        self, transaction_id: str, installation_id: str, access_key: bytes
+    ) -> bool:
+        with self._lock:
+            item = self._transactions.get(transaction_id)
+            if (
+                item is None
+                or item.installation_id != installation_id
+                or not secrets.compare_digest(item.key_hash, digest(access_key))
+                or item.state == "committed"
+            ):
+                return False
+            self._transactions[transaction_id] = replace(item, state="cancelled")
+            try:
+                self._persist()
+            except Exception:
+                self._transactions[transaction_id] = item
+                raise
+            return True
+
+    def _revoke_locked(self, installation_id: str, credential: Credential) -> bool:
+        transactions = dict(self._transactions)
+        pending, recovery = dict(self._pending), set(self._recovery_pending)
+        rotations, completed = (
+            dict(self._rotation_pending),
+            dict(self._rotation_completed),
+        )
+        self._credentials[installation_id] = replace(credential, revoked=True)
+        self._transactions = {
+            key: replace(item, state="cancelled")
+            if item.installation_id == installation_id
+            else item
+            for key, item in self._transactions.items()
+        }
+        self._pending = {
+            key: item
+            for key, item in self._pending.items()
+            if item[1] != installation_id
+        }
+        self._recovery_pending.intersection_update(self._pending)
+        self._rotation_pending = {
+            key: item
+            for key, item in self._rotation_pending.items()
+            if item[0] != installation_id
+        }
+        self._rotation_completed = {
+            key: item
+            for key, item in self._rotation_completed.items()
+            if item[0] != installation_id
+        }
+        try:
+            self._persist()
+        except Exception:
+            self._credentials[installation_id] = credential
+            self._transactions = transactions
+            self._pending, self._recovery_pending = pending, recovery
+            self._rotation_pending, self._rotation_completed = rotations, completed
+            raise
+        return True
+
+    def revoke_with_key(self, installation_id: str, access_key: bytes) -> bool:
+        with self._lock:
+            credential = self._credentials.get(installation_id)
+            if credential is None or not secrets.compare_digest(
+                credential.key_hash, digest(access_key)
+            ):
+                return False
+            return self._revoke_locked(installation_id, credential)
 
     def create_pairing(self, code: str | None = None) -> tuple[str, float]:
         code = code or generate_pairing_code()
@@ -476,19 +718,7 @@ class PairingStore:
             credential = self._credentials.get(installation_id)
             if credential is None:
                 return False
-            revoked = Credential(
-                installation_id=credential.installation_id,
-                key_hash=credential.key_hash,
-                protocol_major=credential.protocol_major,
-                revoked=True,
-            )
-            self._credentials[installation_id] = revoked
-            try:
-                self._persist()
-            except Exception:
-                self._credentials[installation_id] = credential
-                raise
-            return True
+            return self._revoke_locked(installation_id, credential)
 
     def remove_expired_pairings(self, now: float | None = None) -> int:
         current = time.time() if now is None else now

@@ -1,7 +1,7 @@
 # Engine app
 
-AHI Engine is packaged as a Home Assistant app and as a standalone container from the same `engine/` implementation.
+The same Engine implementation and multiarch image serve Home Assistant App and standalone Docker installations. App data in `/data` contains the persistent identity, TLS certificate/private key and credential hashes/transactions. The runtime drops privileges before Python starts. There are no Home Assistant API credentials or device-control operations.
 
-The app exposes HTTPS on port `8443` and stores its identity, certificate, and credential hashes in `/data`. It has no Home Assistant API credentials. Supervisor access is used only for the documented app-info and discovery endpoints.
+Pairing is disabled by default. For a fresh five-minute administrator window, set a random 16–128-character ASCII `pairing_code` in the protected App configuration field, then enable `pairing_enabled` and start/restart. Confirm the public certificate fingerprint from the App log in Core. Disable pairing and clear the App code afterward. Codes and permanent keys are never printed to system logs. Existing pairings reconnect with the option disabled.
 
-Pairing is disabled by default. Enable `pairing_enabled` for one bounded five-minute setup window. The Engine generates a random temporary administrator code when one is not configured and prints it with the certificate fingerprint to administrator-only app logs. Treat those logs as sensitive while pairing is active; permanent access keys are never logged.
+The Supervisor token is used only for documented self-info and discovery operations; no broader API permission is requested. Startup and image healthchecks verify the local HTTPS service using its actual certificate and Engine ID. Native App installation/restart/discovery remain live-test items; see [installation](../../docs/installation.md) and [the owner checklist](../../docs/live-test.md).

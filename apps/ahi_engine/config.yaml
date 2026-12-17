@@ -7,7 +7,11 @@ image: "ghcr.io/blueicewolf/ahi-engine"
 arch:
   - amd64
   - aarch64
-init: false
+startup: application
+boot: auto
+stage: experimental
+timeout: 60
+init: true
 homeassistant_api: false
 hassio_api: false
 host_network: false
@@ -20,7 +24,9 @@ map:
   - type: data
 options:
   pairing_enabled: false
+  pairing_code: ""
 schema:
   pairing_enabled: "bool"
+  pairing_code: "password"
 discovery:
   - "adaptive_home_intelligence"

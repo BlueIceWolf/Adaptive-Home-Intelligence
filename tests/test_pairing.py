@@ -7,6 +7,23 @@ from engine.pairing import PAIRING_TTL_SECONDS, PairingStore
 
 
 class PairingTests(unittest.TestCase):
+    def test_revocation_cancels_legacy_and_durable_pending_recovery(self):
+        store = PairingStore()
+        old, new = bytes(range(32)), bytes(reversed(range(32)))
+        code, _ = store.create_pairing()
+        self.assertTrue(store.consume_pairing(code, "core-1", old))
+        code, _ = store.create_pairing()
+        legacy = store.prepare_enrollment(code, "core-1", new, replace_existing=True)
+        durable = "d" * 43
+        self.assertEqual(
+            store.prepare_transaction(durable, "core-1", new, "recover"), "prepared"
+        )
+        self.assertTrue(store.revoke_with_key("core-1", old))
+        self.assertFalse(store.store_pending_key(legacy, new))
+        self.assertFalse(store.commit_transaction(durable, "core-1", new))
+        self.assertFalse(store.authenticate("core-1", old))
+        self.assertFalse(store.authenticate("core-1", new))
+
     def test_recovery_requires_fresh_authorization_and_preserves_old_key_until_commit(
         self,
     ):

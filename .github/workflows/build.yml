@@ -35,7 +35,9 @@ jobs:
         with:
           python-version: "3.14"
       - name: Install test dependencies
-        run: python -m pip install --disable-pip-version-check -r requirements-dev.txt
+        run: |
+          python -m pip install --disable-pip-version-check -r requirements-dev.txt
+          python -m pip check
       - name: Verify repository and build integration package
         run: python scripts/verify.py
       - name: Set up QEMU
@@ -51,10 +53,8 @@ jobs:
           bash scripts/container_smoke.sh "$image"
           echo "AMD64 tested image ID: $(docker image inspect --format='{{.Id}}' "$image")" \
             >> "$GITHUB_STEP_SUMMARY"
-          if [[ "${{ inputs.publish_container }}" == "true" ]]; then
-            mkdir -p dist/images
-            docker save "$image" | gzip > dist/images/ahi-engine-amd64.tar.gz
-          fi
+          mkdir -p dist/images
+          docker save "$image" | gzip > dist/images/ahi-engine-amd64.tar.gz
       - name: Build and smoke-test ARM64 image
         if: inputs.arm64 || inputs.publish_container
         run: |
@@ -66,20 +66,22 @@ jobs:
             >> "$GITHUB_STEP_SUMMARY"
           echo "ARM64 tested image ID: $(docker image inspect --format='{{.Id}}' "$image")" \
             >> "$GITHUB_STEP_SUMMARY"
-          if [[ "${{ inputs.publish_container }}" == "true" ]]; then
-            mkdir -p dist/images
-            docker save "$image" | gzip > dist/images/ahi-engine-arm64.tar.gz
-          fi
+          mkdir -p dist/images
+          docker save "$image" | gzip > dist/images/ahi-engine-arm64.tar.gz
       - name: Upload integration package
         uses: actions/upload-artifact@v4
         with:
           name: ahi-alpha-packages
           path: dist/adaptive_home_intelligence-*.zip*
           if-no-files-found: error
+          retention-days: 7
       - name: Record tested image identities and archive checksums
-        if: inputs.publish_container
         run: |
-          for architecture in amd64 arm64; do
+          architectures=(amd64)
+          if [[ "${{ inputs.arm64 }}" == "true" || "${{ inputs.publish_container }}" == "true" ]]; then
+            architectures+=(arm64)
+          fi
+          for architecture in "${architectures[@]}"; do
             image="ghcr.io/blueicewolf/ahi-engine:0.1.0-alpha.1-$architecture"
             printf '%s %s %s\n' "$image" \
               "$(docker image inspect --format '{{.Id}}' "$image")" \
@@ -88,12 +90,12 @@ jobs:
           cd dist/images
           sha256sum *.tar.gz tested-images.txt > SHA256SUMS
       - name: Upload tested container images
-        if: inputs.publish_container
         uses: actions/upload-artifact@v4
         with:
           name: ahi-tested-container-images
           path: dist/images/*
           if-no-files-found: error
+          retention-days: 7
 
   publish:
     if: inputs.publish_container

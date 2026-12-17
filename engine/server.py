@@ -1,6 +1,7 @@
 import base64
 import json
 import logging
+import re
 import secrets
 import socket
 import ssl
@@ -178,7 +179,7 @@ class EngineHandler(BaseHTTPRequestHandler):
                 {
                     "engine_version": ENGINE_VERSION,
                     "protocol": {"major": PROTOCOL_MAJOR, "minor": PROTOCOL_MINOR},
-                    "capabilities": [],
+                    "capabilities": ["durable_pairing_v1"],
                     "engine_id": self.server.engine_id,
                 },
             )
@@ -212,6 +213,20 @@ class EngineHandler(BaseHTTPRequestHandler):
             data = self._read_json()
         except (TypeError, ValueError, UnicodeError):
             self._send_json(400, {"error": "invalid_request"})
+            return
+
+        if path == "/pairing/transaction":
+            self._handle_transaction(data)
+            return
+        if path == "/pairing/revoke":
+            installation_id = self.headers.get("X-AHI-Installation-ID")
+            access_key = self._decode_key(self.headers.get("X-AHI-Access-Key"))
+            if data or not installation_id or access_key is None:
+                self._send_json(400, {"error": "invalid_request"})
+            elif self.server.pairing_store.revoke_with_key(installation_id, access_key):
+                self._send_json(200, {"status": "revoked"})
+            else:
+                self._send_json(401, {"error": "invalid_access_key"})
             return
 
         if path == "/pairing/request":
@@ -391,6 +406,85 @@ class EngineHandler(BaseHTTPRequestHandler):
             return
 
         self._send_json(404, {"error": "not_found"})
+
+    @staticmethod
+    def _decode_key(value: str | None) -> bytes | None:
+        try:
+            key = (
+                base64.b64decode(value, validate=True)
+                if isinstance(value, str)
+                else b""
+            )
+        except (ValueError, base64.binascii.Error):
+            return None
+        return key if len(key) == 32 else None
+
+    def _handle_transaction(self, data: dict[str, Any]) -> None:
+        operation = data.get("operation")
+        transaction_id = data.get("transaction_id")
+        installation_id = data.get("installation_id")
+        key = self._decode_key(data.get("access_key"))
+        if (
+            set(data)
+            - {"operation", "transaction_id", "installation_id", "access_key", "mode"}
+            or not isinstance(operation, str)
+            or operation not in {"prepare", "status", "commit", "cancel"}
+            or not isinstance(transaction_id, str)
+            or not re.fullmatch(r"[A-Za-z0-9_-]{32,128}", transaction_id)
+            or not isinstance(installation_id, str)
+            or not 1 <= len(installation_id) <= 128
+            or key is None
+        ):
+            self._send_json(400, {"error": "invalid_request"})
+            return
+        store = self.server.pairing_store
+        if operation == "prepare":
+            if not isinstance(data.get("mode"), str):
+                self._send_json(400, {"error": "invalid_request"})
+                return
+            code = self.headers.get("X-AHI-Pairing-Code")
+            if not self.server.allow_pairing_request(self.client_address[0]):
+                self._send_json(403, {"error": "pairing_not_authorized"})
+                return
+            if (
+                code is None
+                or not code.isascii()
+                or self.server.pairing_admin_code is None
+                or not secrets.compare_digest(code, self.server.pairing_admin_code)
+            ):
+                self._send_json(401, {"error": "pairing_not_authorized"})
+                return
+            try:
+                state = store.prepare_transaction(
+                    transaction_id,
+                    installation_id,
+                    key,
+                    data.get("mode"),
+                    self._decode_key(self.headers.get("X-AHI-Access-Key")),
+                )
+            except RuntimeError:
+                self._send_json(429, {"error": "too_many_transactions"})
+                return
+            if state is None:
+                self._send_json(409, {"error": "transaction_conflict"})
+                return
+        else:
+            state = store.transaction_status(transaction_id, installation_id, key)
+            if state is None:
+                self._send_json(404, {"error": "transaction_unknown"})
+                return
+            if operation == "commit":
+                if not store.commit_transaction(transaction_id, installation_id, key):
+                    self._send_json(409, {"error": "transaction_conflict"})
+                    return
+                self.server.disable_pairing()
+                state = "committed"
+            elif operation == "cancel":
+                if not store.cancel_transaction(transaction_id, installation_id, key):
+                    self._send_json(409, {"error": "transaction_conflict"})
+                    return
+                state = "cancelled"
+        self._send_json(200, {"state": state})
 
 
 def create_tls_context(certificate: Path, private_key: Path) -> ssl.SSLContext:

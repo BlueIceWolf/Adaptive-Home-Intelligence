@@ -3,16 +3,17 @@
     "step": {
       "user": {
         "title": "Mit der AHI Engine verbinden",
-        "description": "Engine-Adresse, gepruften Zertifikatsfingerabdruck und den Administratorcode der App eingeben.",
+        "description": "HTTPS-Adresse und geprüften Fingerprint eingeben. Den Administratorcode aus den App-Optionen für eine neue Kopplung verwenden. Gespeicherte Vorgänge können ohne erneuten Code fortgesetzt werden.",
         "data": {
           "url": "Engine-Adresse",
           "certificate_fingerprint": "SHA-256-Zertifikatsfingerabdruck",
-          "pairing_code": "Administratorcode der App"
+          "pairing_code": "Administratorcode der App",
+          "recover_pairing": "Gespeicherte Kopplung mit frischer Administratorfreigabe ersetzen"
         }
       },
       "confirm": {
         "title": "Erkannte Engine bestätigen",
-        "description": "Verbindung zu {url} bestätigen.",
+        "description": "Gegenstelle unter {url} prüfen. Fingerprint mit dem App-Protokoll vergleichen. Für eine neue Kopplung den Administratorcode aus den App-Optionen eingeben; beim Wiederaufnehmen kann er entfallen.",
         "data": {
           "certificate_fingerprint": "SHA-256-Zertifikatsfingerabdruck",
           "pairing_code": "Administratorcode der App"
@@ -23,20 +24,26 @@
         "description": "Das geänderte Zertifikat prüfen und den Administratorcode der App eingeben.",
         "data": {
           "certificate_fingerprint": "SHA-256-Zertifikatsfingerabdruck",
-          "pairing_code": "Administratorcode der App"
+          "pairing_code": "Administratorcode der App",
+          "url": "Neue HTTPS-Adresse (optional)"
         }
       }
     },
     "error": {
       "cannot_connect": "Die Engine konnte nicht erreicht werden.",
       "invalid_fingerprint": "Der Zertifikatsfingerabdruck ist ungultig.",
-      "unknown": "Unerwarteter Einrichtungsfehler."
+      "unknown": "Unerwarteter Einrichtungsfehler.",
+      "authorization_required": "Frischen Administratorcode in den App-Optionen setzen und die Kopplung aktivieren. Ein gespeicherter Vorgang bleibt erhalten.",
+      "storage_error": "Das Kopplungsjournal konnte nicht sicher gespeichert werden. Speicherplatz und Schreibrechte prüfen; danach erneut versuchen.",
+      "engine_upgrade_required": "Diese Engine unterstützt noch keine wiederaufnehmbare Kopplung. Zuerst die Engine aktualisieren.",
+      "invalid_url": "Eine HTTPS-Basisadresse ohne Zugangsdaten, Pfad oder Suchparameter verwenden."
     },
     "abort": {
       "invalid_discovery": "Die erkannte Engine ist ungultig.",
       "already_configured": "Diese Engine ist bereits eingerichtet.",
       "reauth_successful": "Erneute Kopplung erfolgreich.",
-      "unknown": "Der Konfigurationseintrag ist nicht mehr vorhanden."
+      "unknown": "Der Konfigurationseintrag ist nicht mehr vorhanden.",
+      "reconfigure_successful": "Verbindungseinstellungen wurden aktualisiert."
     }
   },
   "entity": {

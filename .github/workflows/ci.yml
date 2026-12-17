@@ -22,6 +22,8 @@ jobs:
         with:
           python-version: "3.14"
       - name: Install test dependencies
-        run: python -m pip install --disable-pip-version-check -r requirements-dev.txt
+        run: |
+          python -m pip install --disable-pip-version-check -r requirements-dev.txt
+          python -m pip check
       - name: Verify repository
         run: python scripts/verify.py

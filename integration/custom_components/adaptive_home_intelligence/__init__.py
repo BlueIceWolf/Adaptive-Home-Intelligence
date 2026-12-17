@@ -1,11 +1,25 @@
+import logging
+
+import aiohttp
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
 
-from .const import CONF_ENGINE_ID, DOMAIN
+from .const import CONF_ACCESS_KEY, CONF_ENGINE_ID, DOMAIN
 from .coordinator import AHIDataUpdateCoordinator
+from .credentials import async_import_legacy, get_pairing_client
+from .pairing import PairingError
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    try:
+        await async_import_legacy(hass, entry.data)
+    except (OSError, HomeAssistantError, ValueError) as error:
+        raise ConfigEntryNotReady("Pairing journal could not be saved") from error
+    if CONF_ACCESS_KEY in entry.data:
+        data = dict(entry.data)
+        del data[CONF_ACCESS_KEY]
+        hass.config_entries.async_update_entry(entry, data=data)
     coordinator = AHIDataUpdateCoordinator(hass, entry)
     await coordinator.async_config_entry_first_refresh()
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
@@ -43,3 +57,20 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     await hass.config_entries.async_reload(entry.entry_id)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    try:
+        await async_import_legacy(hass, entry.data)
+        await get_pairing_client(hass, entry.data).async_remove()
+    except (
+        OSError,
+        HomeAssistantError,
+        ValueError,
+        aiohttp.ClientError,
+        TimeoutError,
+        PairingError,
+    ):
+        logging.getLogger(__name__).warning(
+            "Engine unpairing could not be completed. Pairing data is retained where possible; reconnect the Engine and retry removal, or explicitly recover the credential before setting it up again."
+        )

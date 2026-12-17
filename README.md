@@ -2,7 +2,7 @@
 
 Adaptive Home Intelligence (AHI) is a planned Home Assistant custom integration for learning household patterns, interpreting device states and coordinating bounded, explainable actions.
 
-**Status: alpha hardening.** The Engine HTTPS service, staged pairing and Core integration foundation are implemented. Automated HA Core and HTTPS tests are being added; HA OS installation remains to be verified in a real environment. The development branch is not merged into `main`, and its container image is not published.
+**Status: first-live-test preparation.** Version `0.1.0-alpha.1` provides HTTPS status observation and durable, resumable pairing. It does not implement AI providers, resident learning, device control or automation changes. Native Windows network/storage regressions run locally; the owner performs practical HA UI/App acceptance after an approved successful manual build. See [current readiness](docs/alpha-readiness.md) and [the live checklist](docs/live-test.md). No merge, Actions run or publication is performed automatically.
 
 ## Principles
 
@@ -22,10 +22,10 @@ AHI is an independent community project and is not affiliated with Home Assistan
 
 ## Components
 
-AHI consists of Core (a native Home Assistant integration) and Engine (a Home Assistant app or standalone container), maintained in this same repository. Core provides the secure connection to HA; Engine handles intelligent processing. See [architecture](docs/architecture.md) and [protocol security](docs/protocol-security.md). The software is free to use under the [AHI Software License](LICENSE), not an unrestricted open-source license.
+AHI consists of Core (a native Home Assistant integration) and Engine (a Home Assistant app or standalone container), maintained in this same repository. Core provides the secure HA connection and status entities; Engine provides the local HTTPS service. Intelligent processing is future work. See [architecture](docs/architecture.md) and [protocol security](docs/protocol-security.md). The software is free to use under the [AHI Software License](LICENSE), not an unrestricted open-source license.
 
 ## Setup
 
-The administrator confirms the discovered Engine using its SHA-256 certificate fingerprint and short-lived pairing code. Core then generates and enrolls a unique permanent credential automatically. No permanent token is manually copied. The current development branch and image are not yet available through the normal HA OS app store; see [installation status](docs/installation.md).
+The administrator confirms the discovered Engine using its SHA-256 certificate fingerprint and a short-lived code entered through the protected App configuration field. Core then generates and enrolls a unique permanent credential automatically. No permanent token is manually copied. The current development branch and image are not yet available through the normal HA OS app store; see [installation status](docs/installation.md).
 
 See [docs/installation.md](docs/installation.md) for the first alpha test.

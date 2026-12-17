@@ -7,8 +7,10 @@ import unittest
 from http.client import HTTPSConnection
 from pathlib import Path
 from threading import Thread
+from unittest.mock import patch
 
 from engine.certificates import ensure_certificate
+from engine.healthcheck import main as healthcheck
 from engine.pairing import PairingStore
 from engine.server import EngineServer, create_tls_context
 
@@ -221,6 +223,21 @@ class TlsEndToEndTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(protocol["engine_id"], self.engine_id)
         self.assertEqual(tls_version, "TLSv1.3")
+
+    def test_container_healthcheck_validates_the_actual_tls_service(self):
+        directory = Path(self.temporary_directory.name)
+        (directory / "engine_identity.json").write_text(
+            json.dumps({"engine_id": self.engine_id}), encoding="utf-8"
+        )
+        with patch.dict(
+            "os.environ", {"AHI_DATA_DIR": str(directory), "AHI_PORT": str(self.port)}
+        ):
+            healthcheck()
+            (directory / "engine_identity.json").write_text(
+                json.dumps({"engine_id": "wrong-engine"}), encoding="utf-8"
+            )
+            with self.assertRaises(RuntimeError):
+                healthcheck()
 
     def test_incomplete_handshake_does_not_block_health(self) -> None:
         with socket.create_connection(("127.0.0.1", self.port), timeout=2):

@@ -15,6 +15,7 @@ from custom_components.adaptive_home_intelligence.const import (
     CONF_URL,
     DOMAIN,
 )
+from custom_components.adaptive_home_intelligence.credentials import get_pairing_client
 from custom_components.adaptive_home_intelligence.diagnostics import (
     async_get_config_entry_diagnostics,
 )
@@ -95,7 +96,11 @@ async def test_core_config_flow_pairs_over_pinned_tls_and_reconnects(hass):
             assert result["type"] == "create_entry"
             entry = result["result"]
             assert entry.data[CONF_ENGINE_ID] == engine_id
-            assert len(base64.b64decode(entry.data[CONF_ACCESS_KEY])) == 32
+            record = await get_pairing_client(hass, entry.data).load()
+            active = record["active"]
+            assert len(base64.b64decode(active["access_key"])) == 32
+            assert CONF_ACCESS_KEY not in entry.data
+            assert record["pending"] is None
             await hass.async_block_till_done()
             states = [
                 state
@@ -131,7 +136,7 @@ async def test_core_config_flow_pairs_over_pinned_tls_and_reconnects(hass):
                     f"{url}/protocol",
                     headers={
                         "X-AHI-Installation-ID": entry.data[CONF_INSTALLATION_ID],
-                        "X-AHI-Access-Key": entry.data[CONF_ACCESS_KEY],
+                        "X-AHI-Access-Key": active["access_key"],
                     },
                     ssl=aiohttp.Fingerprint(bytes.fromhex(fingerprint)),
                     timeout=aiohttp.ClientTimeout(total=5),

@@ -1,12 +1,10 @@
-import base64
-import secrets
-import uuid
 from typing import Any
 
 import aiohttp
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResult
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (
@@ -18,7 +16,9 @@ from .const import (
     CONF_URL,
     DOMAIN,
 )
-from .protocol import read_json, validate_identity, validate_protocol
+from .credentials import get_pairing_client
+from .pairing import PairingError
+from .protocol import read_json, validate_identity
 from .url_validation import discovery_https_url, validate_https_url
 
 
@@ -61,32 +61,30 @@ class AHIConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         )
 
     async def _async_refresh_existing_entry(
-        self,
-        entry: config_entries.ConfigEntry,
-        url: str,
-        engine_id: str,
+        self, entry, url: str, engine_id: str
     ) -> bool:
         try:
-            fingerprint = bytes.fromhex(
-                normalize_fingerprint(str(entry.data[CONF_CERTIFICATE_FINGERPRINT]))
-            )
-            async with async_get_clientsession(self.hass).get(
-                f"{url}/protocol",
-                headers={
-                    "X-AHI-Installation-ID": str(entry.data[CONF_INSTALLATION_ID]),
-                    "X-AHI-Access-Key": str(entry.data[CONF_ACCESS_KEY]),
-                },
-                timeout=aiohttp.ClientTimeout(total=10),
-                ssl=aiohttp.Fingerprint(fingerprint),
-                allow_redirects=False,
-            ) as response:
-                if response.status != 200:
-                    return False
-                protocol = await read_json(response)
-                validate_protocol(protocol, engine_id)
-        except (aiohttp.ClientError, KeyError, TimeoutError, ValueError):
+            client = get_pairing_client(self.hass, dict(entry.data) | {CONF_URL: url})
+            record = await client.load()
+            active = record.get("active") if record else None
+            if active is None and CONF_ACCESS_KEY in entry.data:
+                active = {
+                    "installation_id": entry.data[CONF_INSTALLATION_ID],
+                    "access_key": entry.data[CONF_ACCESS_KEY],
+                }
+            if active is None:
+                return False
+            await client.async_protocol(active)
+        except (
+            aiohttp.ClientError,
+            PairingError,
+            OSError,
+            HomeAssistantError,
+            KeyError,
+            TimeoutError,
+            ValueError,
+        ):
             return False
-
         return True
 
     async def _async_handle_discovery(self, url: str, engine_id: str) -> FlowResult:
@@ -99,30 +97,6 @@ class AHIConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 self._abort_if_unique_id_configured(updates={CONF_URL: url})
             return self.async_abort(reason="already_configured")
         return await self.async_step_confirm()
-
-    async def _async_request_pairing_code(
-        self,
-        session: aiohttp.ClientSession,
-        url: str,
-        admin_code: str,
-        fingerprint: bytes,
-        timeout: aiohttp.ClientTimeout,
-    ) -> str:
-        async with session.post(
-            f"{url}/pairing/request",
-            json={},
-            headers={"X-AHI-Pairing-Code": admin_code},
-            timeout=timeout,
-            ssl=aiohttp.Fingerprint(fingerprint),
-            allow_redirects=False,
-        ) as response:
-            if response.status != 201:
-                raise aiohttp.ClientError("Pairing authorization was rejected")
-            data = await read_json(response)
-            pairing_code = data.get("pairing_code") if isinstance(data, dict) else None
-            if not isinstance(pairing_code, str) or len(pairing_code) != 32:
-                raise aiohttp.ClientError("Invalid pairing authorization response")
-            return pairing_code
 
     async def async_step_hassio(self, discovery_info: Any) -> FlowResult:
         config = getattr(discovery_info, "config", {})
@@ -147,6 +121,11 @@ class AHIConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self.discovery_fingerprint = None
         return await self._async_handle_discovery(url, engine_id)
 
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        return await self.async_step_reauth_confirm(user_input)
+
     async def async_step_reauth(self, entry_data: dict[str, Any]) -> FlowResult:
         return await self.async_step_reauth_confirm()
 
@@ -161,7 +140,9 @@ class AHIConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 )
                 if entry is None:
                     return self.async_abort(reason="unknown")
-                url = validate_https_url(str(entry.data[CONF_URL]))
+                url = validate_https_url(
+                    str(user_input.get(CONF_URL) or entry.data[CONF_URL])
+                )
                 fingerprint = normalize_fingerprint(
                     str(user_input[CONF_CERTIFICATE_FINGERPRINT])
                 )
@@ -169,20 +150,30 @@ class AHIConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     url, fingerprint, str(entry.data[CONF_ENGINE_ID])
                 )
                 installation_id = str(entry.data[CONF_INSTALLATION_ID])
-                access_key = await self._async_enroll(
+                active = await self._async_enroll(
                     url,
                     fingerprint,
-                    str(user_input[CONF_PAIRING_CODE]),
+                    str(user_input.get(CONF_PAIRING_CODE, "")),
                     installation_id,
                     str(entry.data[CONF_ENGINE_ID]),
                     recovery=True,
                 )
                 data = dict(entry.data)
+                data[CONF_URL] = url
                 data[CONF_CERTIFICATE_FINGERPRINT] = fingerprint
-                data[CONF_ACCESS_KEY] = access_key
+                data.pop(CONF_ACCESS_KEY, None)
+                data[CONF_INSTALLATION_ID] = active["installation_id"]
                 self.hass.config_entries.async_update_entry(entry, data=data)
                 await self.hass.config_entries.async_reload(entry.entry_id)
-                return self.async_abort(reason="reauth_successful")
+                return self.async_abort(
+                    reason="reconfigure_successful"
+                    if self.context["source"] == "reconfigure"
+                    else "reauth_successful"
+                )
+            except PairingError as error:
+                errors["base"] = str(error)
+            except (OSError, HomeAssistantError):
+                errors["base"] = "storage_error"
             except ValueError:
                 errors["base"] = "invalid_fingerprint"
             except (aiohttp.ClientError, TimeoutError):
@@ -192,8 +183,9 @@ class AHIConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             errors=errors,
             data_schema=vol.Schema(
                 {
+                    vol.Optional(CONF_URL): str,
                     vol.Required(CONF_CERTIFICATE_FINGERPRINT): str,
-                    vol.Required(CONF_PAIRING_CODE): str,
+                    vol.Optional(CONF_PAIRING_CODE, default=""): str,
                 }
             ),
         )
@@ -205,6 +197,10 @@ class AHIConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             try:
                 return await self._validate_and_create(user_input)
+            except PairingError as error:
+                errors["base"] = str(error)
+            except (OSError, HomeAssistantError):
+                errors["base"] = "storage_error"
             except ValueError:
                 errors["base"] = "invalid_fingerprint"
             except aiohttp.ClientError:
@@ -216,7 +212,8 @@ class AHIConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             {
                 vol.Required(CONF_URL, default="https://localhost:8443"): str,
                 vol.Required(CONF_CERTIFICATE_FINGERPRINT): str,
-                vol.Required(CONF_PAIRING_CODE): str,
+                vol.Optional(CONF_PAIRING_CODE, default=""): str,
+                vol.Optional("recover_pairing", default=False): bool,
             }
         )
         return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
@@ -260,10 +257,14 @@ class AHIConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             data = {
                 CONF_URL: self.discovery_url,
                 CONF_CERTIFICATE_FINGERPRINT: user_input[CONF_CERTIFICATE_FINGERPRINT],
-                CONF_PAIRING_CODE: user_input[CONF_PAIRING_CODE],
+                CONF_PAIRING_CODE: user_input.get(CONF_PAIRING_CODE, ""),
             }
             try:
                 return await self._validate_and_create(data)
+            except PairingError as error:
+                errors["base"] = str(error)
+            except (OSError, HomeAssistantError):
+                errors["base"] = "storage_error"
             except ValueError:
                 errors["base"] = "invalid_fingerprint"
             except (aiohttp.ClientError, TimeoutError):
@@ -274,20 +275,21 @@ class AHIConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             data_schema=vol.Schema(
                 {
                     vol.Required(CONF_CERTIFICATE_FINGERPRINT): str,
-                    vol.Required(CONF_PAIRING_CODE): str,
+                    vol.Optional(CONF_PAIRING_CODE, default=""): str,
                 }
             ),
             description_placeholders={"url": self.discovery_url or ""},
         )
 
     async def _validate_and_create(self, user_input: dict[str, Any]) -> FlowResult:
-        url = validate_https_url(str(user_input[CONF_URL]))
+        try:
+            url = validate_https_url(str(user_input[CONF_URL]))
+        except ValueError as error:
+            raise PairingError("invalid_url") from error
         fingerprint = normalize_fingerprint(
             str(user_input[CONF_CERTIFICATE_FINGERPRINT])
         )
-        pairing_code = str(user_input[CONF_PAIRING_CODE])
-        if not pairing_code:
-            raise ValueError("Administrator authorization code is required")
+        pairing_code = str(user_input.get(CONF_PAIRING_CODE, ""))
 
         engine_id = await self._async_check_health(
             url, fingerprint, self.discovery_engine_id
@@ -299,21 +301,20 @@ class AHIConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 self._abort_if_unique_id_configured(updates={CONF_URL: url})
             return self.async_abort(reason="already_configured")
         self._abort_if_unique_id_configured()
-        installation_id = str(uuid.uuid4())
-        access_key_text = await self._async_enroll(
+        active = await self._async_enroll(
             url,
             fingerprint,
             pairing_code,
-            installation_id,
+            None,
             engine_id,
+            recovery=bool(user_input.get("recover_pairing", False)),
         )
         return self.async_create_entry(
             title="AHI Engine",
             data={
                 CONF_URL: url,
                 CONF_CERTIFICATE_FINGERPRINT: fingerprint,
-                CONF_INSTALLATION_ID: installation_id,
-                CONF_ACCESS_KEY: access_key_text,
+                CONF_INSTALLATION_ID: active["installation_id"],
                 CONF_ENGINE_ID: engine_id,
             },
         )
@@ -343,70 +344,21 @@ class AHIConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def _async_enroll(
         self,
-        url: str,
-        fingerprint: str,
-        pairing_code: str,
-        installation_id: str,
-        engine_id: str,
+        url,
+        fingerprint,
+        pairing_code,
+        installation_id,
+        engine_id,
         *,
-        recovery: bool = False,
-    ) -> str:
-        timeout = aiohttp.ClientTimeout(total=10)
-        fingerprint_bytes = bytes.fromhex(fingerprint)
-        session = async_get_clientsession(self.hass)
-        endpoint = "/pairing/recover" if recovery else "/pairing/enroll"
-        pairing_code = await self._async_request_pairing_code(
-            session,
-            url,
-            pairing_code,
-            fingerprint_bytes,
-            timeout,
+        recovery=False,
+    ):
+        client = get_pairing_client(
+            self.hass,
+            {
+                CONF_URL: url,
+                CONF_CERTIFICATE_FINGERPRINT: fingerprint,
+                CONF_ENGINE_ID: engine_id,
+                CONF_INSTALLATION_ID: installation_id,
+            },
         )
-        access_key = secrets.token_bytes(32)
-        access_key_text = base64.b64encode(access_key).decode("ascii")
-        enrollment_payload = {
-            "pairing_code": pairing_code,
-            "installation_id": installation_id,
-            "access_key": access_key_text,
-        }
-        async with session.post(
-            f"{url}{endpoint}",
-            json=enrollment_payload,
-            timeout=timeout,
-            ssl=aiohttp.Fingerprint(fingerprint_bytes),
-            allow_redirects=False,
-        ) as response:
-            if response.status != 202:
-                raise aiohttp.ClientError("Pairing was rejected")
-            pending = await read_json(response)
-            transaction_id = (
-                pending.get("transaction_id") if isinstance(pending, dict) else None
-            )
-            if not isinstance(transaction_id, str):
-                raise aiohttp.ClientError("Invalid pairing transaction")
-        confirm_payload = dict(enrollment_payload)
-        confirm_payload["transaction_id"] = transaction_id
-        async with session.post(
-            f"{url}{endpoint}",
-            json=confirm_payload,
-            timeout=timeout,
-            ssl=aiohttp.Fingerprint(fingerprint_bytes),
-            allow_redirects=False,
-        ) as response:
-            if response.status != 200:
-                raise aiohttp.ClientError("Pairing confirmation failed")
-            async with session.get(
-                f"{url}/protocol",
-                headers={
-                    "X-AHI-Installation-ID": installation_id,
-                    "X-AHI-Access-Key": access_key_text,
-                },
-                timeout=timeout,
-                ssl=aiohttp.Fingerprint(fingerprint_bytes),
-                allow_redirects=False,
-            ) as verified:
-                if verified.status != 200:
-                    raise aiohttp.ClientError("Authentication verification failed")
-                protocol = await read_json(verified)
-                validate_protocol(protocol, engine_id)
-        return access_key_text
+        return await client.async_pair(pairing_code or None, recovery=recovery)

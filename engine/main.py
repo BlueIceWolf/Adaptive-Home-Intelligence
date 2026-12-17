@@ -3,6 +3,7 @@ import logging
 import os
 import signal
 import threading
+import time
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 
@@ -17,6 +18,7 @@ from engine.discovery import (
 from engine.identity import load_or_create_engine_id
 from engine.pairing import PairingStore, generate_pairing_code
 from engine.server import EngineServer, create_tls_context
+from engine.storage import JsonStore
 
 LOGGER = logging.getLogger(__name__)
 
@@ -37,6 +39,8 @@ def _runtime_settings(
         pairing_code = options.get("pairing_code", "")
         if not isinstance(pairing_enabled, bool) or not isinstance(pairing_code, str):
             raise ValueError("Supervisor pairing options have invalid types")
+        if pairing_enabled and not pairing_code:
+            raise ValueError("Set pairing_code in app options before enabling pairing")
         return "0.0.0.0", 8443, pairing_enabled, pairing_code or None, supervisor_token
 
     pairing_enabled = os.getenv("AHI_PAIRING_ENABLED", "false").lower() in {
@@ -73,15 +77,26 @@ def run() -> None:
     certificate, private_key = ensure_certificate(certificate_directory, [hostname])
     if pairing_enabled and pairing_code is None:
         pairing_code = generate_pairing_code()
-        LOGGER.warning(
-            "Temporary administrator pairing code (valid for five minutes): %s",
-            pairing_code,
+        JsonStore(data_directory / "pairing_authorization.json").write(
+            {
+                "code": pairing_code,
+                "expires_at": int(time.time()) + 300,
+            }
         )
+        LOGGER.info(
+            "Temporary pairing authorization is stored in the private data directory"
+        )
+    if pairing_enabled and (
+        not pairing_code.isascii() or not 16 <= len(pairing_code) <= 128
+    ):
+        raise ValueError("Administrator code must contain 16 to 128 ASCII characters")
     if pairing_enabled:
         LOGGER.info(
             "Engine certificate SHA-256 fingerprint: %s",
             certificate_fingerprint(certificate),
         )
+    if not pairing_enabled:
+        (data_directory / "pairing_authorization.json").unlink(missing_ok=True)
     pairing_store = PairingStore(data_directory / "pairings.json")
     if pairing_enabled and pairing_code is None:
         raise ValueError("Pairing is enabled but no administrator code is configured")
@@ -143,6 +158,7 @@ def run() -> None:
             unregister_zeroconf(published)
         except (OSError, RuntimeError) as error:
             LOGGER.warning("Zeroconf cleanup failed: %s", error)
+        (data_directory / "pairing_authorization.json").unlink(missing_ok=True)
         server.shutdown()
         server_thread.join(timeout=5)
         server.server_close()

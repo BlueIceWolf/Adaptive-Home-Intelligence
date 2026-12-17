@@ -13,3 +13,5 @@ config/
 *.sqlite*
 dist/
 build/
+
+.test-tmp/

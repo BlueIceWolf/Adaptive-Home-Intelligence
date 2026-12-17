@@ -18,4 +18,9 @@
 - Bound client responses and connection lifetimes, prevent Supervisor token forwarding through redirects, and roll back failed enrollment persistence.
 - Add explicit administrator-authorized credential recovery, package allowlisting, tested-image transfer checks and regression coverage.
 
+- Persist resumable Core/Engine pairing transactions before credential activation; recover lost responses and failed final saves without losing the candidate key.
+- Make rotation/revocation idempotent across restarts, cancel superseded/legacy preparations on unpairing, and migrate development credentials into a private Core journal.
+- Prepare HACS release and manual ZIP assets, independent component updates, explicit App architecture labels/healthchecks/autostart, and secret-free system logs.
+- Provide tested-image artifacts without publication and a compact owner-operated live acceptance checklist.
+
 No software release has been published.

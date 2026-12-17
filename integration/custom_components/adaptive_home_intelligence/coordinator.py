@@ -1,69 +1,49 @@
+import logging
 from datetime import UTC, datetime, timedelta
 
 import aiohttp
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryAuthFailed
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers.update_coordinator import (
     DataUpdateCoordinator,
     UpdateFailed,
 )
 
-from .const import (
-    CONF_ACCESS_KEY,
-    CONF_CERTIFICATE_FINGERPRINT,
-    CONF_ENGINE_ID,
-    CONF_INSTALLATION_ID,
-    CONF_URL,
-)
-from .protocol import read_json, validate_protocol
-from .url_validation import validate_https_url
+from .credentials import get_pairing_client
+from .pairing import PairingError
 
 
 class AHIDataUpdateCoordinator(DataUpdateCoordinator[dict[str, object]]):
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         super().__init__(
             hass,
-            logger=__import__("logging").getLogger(__name__),
+            logger=logging.getLogger(__name__),
             name="Adaptive Home Intelligence",
             update_interval=timedelta(seconds=30),
         )
         self.entry = entry
+        self.pairing = get_pairing_client(hass, entry.data)
         self.last_successful_update: datetime | None = None
         self.last_error_text: str | None = None
 
     async def _async_update_data(self) -> dict[str, object]:
-        url = validate_https_url(str(self.entry.data[CONF_URL]))
-        installation_id = str(self.entry.data[CONF_INSTALLATION_ID])
-        access_key = str(self.entry.data[CONF_ACCESS_KEY])
-        headers = {
-            "X-AHI-Installation-ID": installation_id,
-            "X-AHI-Access-Key": access_key,
-        }
-        timeout = aiohttp.ClientTimeout(total=10)
-        fingerprint = bytes.fromhex(str(self.entry.data[CONF_CERTIFICATE_FINGERPRINT]))
         try:
-            session = async_get_clientsession(self.hass)
-            async with session.get(
-                f"{url}/protocol",
-                headers=headers,
-                timeout=timeout,
-                ssl=aiohttp.Fingerprint(fingerprint),
-                allow_redirects=False,
-            ) as response:
-                if response.status == 401:
-                    raise ConfigEntryAuthFailed("Engine access key was rejected")
-                if response.status != 200:
-                    raise UpdateFailed(f"Engine returned HTTP {response.status}")
-                data = await read_json(response)
-                validate_protocol(data, str(self.entry.data[CONF_ENGINE_ID]))
-        except TimeoutError as err:
-            self.last_error_text = "Engine connection timed out"
-            raise UpdateFailed("Engine connection timed out") from err
-        except aiohttp.ClientError as err:
+            await self.pairing.async_pair()
+            data = self.pairing.last_protocol
+        except PairingError as error:
+            self.last_error_text = "Engine authorization requires attention"
+            if str(error) == "authorization_required":
+                raise ConfigEntryAuthFailed(
+                    "Engine requires administrator authorization"
+                ) from error
+            raise UpdateFailed("Engine pairing could not be completed") from error
+        except (TimeoutError, aiohttp.ClientError) as error:
             self.last_error_text = "Engine connection failed"
-            raise UpdateFailed("Engine connection failed") from err
+            raise UpdateFailed("Engine connection failed") from error
+        except (OSError, HomeAssistantError, ValueError) as error:
+            self.last_error_text = "Pairing journal could not be saved"
+            raise UpdateFailed("Pairing journal could not be saved") from error
 
         self.last_successful_update = datetime.now(UTC)
         self.last_error_text = None

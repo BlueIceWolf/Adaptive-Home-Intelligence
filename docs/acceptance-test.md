@@ -1,6 +1,6 @@
 # Home Assistant OS acceptance checklist
 
-Run this checklist only on a disposable test Home Assistant OS installation after the branch and its matching container image are available. Use the branch-specific repository URL in [installation.md](installation.md). Public image retrieval is currently blocked (`denied`), and none of these steps are marked as passed. See [the current verification record](verification-phase-2.3.md) before beginning.
+Run this checklist only on a disposable test Home Assistant OS installation after the branch and its matching container image are available. Use the branch-specific repository URL in [installation.md](installation.md). Public image retrieval is currently blocked (`denied`), and none of these steps are marked as passed. See [the current verification record](alpha-readiness.md) before beginning.
 
 Record the HA OS/Core version, app image digest, Core/Engine/protocol versions, date, and evidence (redacted logs/screenshots) for every row. Do not include pairing codes, permanent keys, Supervisor tokens, or private-key contents in the evidence.
 
@@ -30,4 +30,4 @@ Any failed, skipped, or environment-blocked item remains open. Do not mark the a
 
 ## Persistence and interruption gate
 
-In addition to network interruption, interrupt Core after the Engine confirms enrollment but before the config entry is durably saved. Inject a Core storage failure and repeat for reauthentication/rotation. Verify that the credential can be recovered or expires/revokes safely; check both the Engine store and restored HA entry. This gate has not passed. The current flow confirms enrollment before creating/updating the HA entry, so it must not be described as a completed distributed persistence transaction.
+The current durable journal/transaction implementation and its injected-failure HTTPS regressions are described in [current readiness](alpha-readiness.md). The earlier confirmation-before-save defect is no longer the implemented flow. On the actual HA installation, additionally interrupt setup after Engine commit and before the final Core acknowledgement; restart both sides and resume without losing the candidate key. Record actual storage/power-cut behavior separately from automated fault injection. No rows above are marked passed by these code changes.

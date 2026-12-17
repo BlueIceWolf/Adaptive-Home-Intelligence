@@ -10,6 +10,7 @@ EXCLUDED_DIRECTORIES = {
     ".venv",
     ".venv-linux",
     ".test-python",
+    ".test-tmp",
     ".kioku",
     "dist",
     "build",

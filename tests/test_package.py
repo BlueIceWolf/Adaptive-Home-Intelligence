@@ -42,6 +42,35 @@ class PackageTests(unittest.TestCase):
                 },
             )
 
+    def test_hacs_asset_is_flat_reproducible_and_matches_canonical_metadata(self):
+        import json
+
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.object(build_package, "OUTPUT", Path(directory)):
+                archive, digest = build_package.create_hacs_package()
+                first = archive.read_bytes()
+                _, second_digest = build_package.create_hacs_package()
+            self.assertEqual(digest, second_digest)
+            self.assertEqual(first, archive.read_bytes())
+            with zipfile.ZipFile(archive) as package:
+                self.assertIn("manifest.json", package.namelist())
+                self.assertIn("pairing.py", package.namelist())
+                self.assertIn("credentials.py", package.namelist())
+                self.assertFalse(
+                    any(
+                        name.startswith("custom_components/")
+                        for name in package.namelist()
+                    )
+                )
+                self.assertEqual(
+                    json.loads(package.read("manifest.json")),
+                    json.loads((build_package.ROOT / "manifest.json").read_text()),
+                )
+            hacs = json.loads((build_package.ROOT / "hacs.json").read_text())
+            self.assertEqual(hacs["filename"], archive.name)
+            self.assertTrue(hacs["zip_release"])
+            self.assertTrue(hacs["hide_default_branch"])
+
     def test_archive_has_complete_clean_installable_contents(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             with patch.object(build_package, "OUTPUT", Path(directory)):
@@ -62,6 +91,8 @@ class PackageTests(unittest.TestCase):
                         "const.py",
                         "coordinator.py",
                         "diagnostics.py",
+                        "credentials.py",
+                        "pairing.py",
                         "options_flow.py",
                         "protocol.py",
                         "sensor.py",

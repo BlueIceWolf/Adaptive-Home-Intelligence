@@ -62,6 +62,15 @@ assert health["protocol"] == {"major": 1, "minor": 0}
 assert isinstance(health["engine_id"], str) and health["engine_id"]
 PY
 
+docker exec "$name" python3 -m engine.healthcheck
+test "$(docker image inspect --format '{{index .Config.Labels "io.hass.type"}}' "$image")" = "app"
+case "$(docker image inspect --format '{{.Architecture}}' "$image")" in
+  amd64) expected_arch=amd64 ;;
+  arm64) expected_arch=aarch64 ;;
+  *) echo "Unsupported image architecture" >&2; exit 1 ;;
+esac
+test "$(docker image inspect --format '{{index .Config.Labels "io.hass.arch"}}' "$image")" = "$expected_arch"
+
 docker exec --user 10001 "$name" sh -c \
   'test "$(id -u)" -eq 10001 && test -w /data && touch /data/.smoke-write && rm /data/.smoke-write'
 test "$(docker exec "$name" awk '/^Uid:/ {print $2}' /proc/1/status)" = "10001"
