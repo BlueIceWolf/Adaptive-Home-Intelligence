@@ -9,4 +9,25 @@
 
 - Specify automatic Engine discovery and Core-generated credential enrollment with authenticated bootstrap and recovery.
 
-No software release has been published.
+- Establish component directories, initial health contract and manual-only verification workflow.
+- Implement the shared Engine HTTPS service, persistent credential hashes, pairing lifecycle, Docker packaging and the native Core foundation.
+- Harden pairing to opt-in, add staged enrollment and key rotation, enforce HTTPS URL validation, persist Engine identity and certificates, and add secure status entities.
+- Correct Supervisor discovery ordering and response parsing, align the Engine image entrypoint, and prepare deterministic integration packaging and local verification.
+
+- Correct the Linux test Python version, sensor entity inheritance, health schema and IPv6 discovery URLs.
+- Bound client responses and connection lifetimes, prevent Supervisor token forwarding through redirects, and roll back failed enrollment persistence.
+- Add explicit administrator-authorized credential recovery, package allowlisting, tested-image transfer checks and regression coverage.
+
+- Persist resumable Core/Engine pairing transactions before credential activation; recover lost responses and failed final saves without losing the candidate key.
+- Make rotation/revocation idempotent across restarts, cancel superseded/legacy preparations on unpairing, and migrate development credentials into a private Core journal.
+- Prepare HACS release and manual ZIP assets, independent component updates, explicit App architecture labels/healthchecks/autostart, and secret-free system logs.
+- Provide tested-image artifacts without publication and a compact owner-operated live acceptance checklist.
+
+## 0.1.0-alpha.1 – experimental prerelease
+
+- HTTPS-only status observation, persistent Engine identity/TLS certificate and Core-generated access credentials.
+- Durable resumable pairing, rotation, administrator recovery and authenticated unpairing.
+- App and standalone multiarch container, HACS release ZIP and manual integration ZIP.
+- English/German installation instructions; no AI provider, resident learning or device/automation control.
+
+Practical HA OS/HACS and hardware acceptance is still required; this alpha is not production-ready.

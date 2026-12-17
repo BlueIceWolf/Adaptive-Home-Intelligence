@@ -11,3 +11,5 @@ AHI must default to observation, use explicit entity and action allowlists, and 
 ## Component communication
 
 The mandatory trust boundary, TLS, pairing, token lifecycle, isolation and protocol release gates are specified in [protocol security](docs/protocol-security.md). Engine must never receive HA credentials or directly invoke HA services. Core remains the only authorization and execution authority.
+
+The temporary pairing code is shown only in administrator-only Engine logs during an explicitly enabled, five-minute pairing window. Disable pairing after setup and do not share those logs while the window is active. Permanent access keys are not logged or included in diagnostics.

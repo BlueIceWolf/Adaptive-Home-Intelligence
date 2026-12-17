@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ahi/protocol",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["engine_version", "protocol", "capabilities", "engine_id"],
+  "properties": {
+    "engine_version": {"type": "string", "minLength": 1},
+    "engine_id": {"type": "string", "pattern": "^.{1,128}$"},
+    "protocol": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["major", "minor"],
+      "properties": {
+        "major": {"type": "integer", "const": 1},
+        "minor": {"type": "integer", "minimum": 0}
+      }
+    },
+    "capabilities": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {"type": "string", "maxLength": 128}
+    }
+  }
+}

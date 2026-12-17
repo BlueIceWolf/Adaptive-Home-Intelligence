@@ -1,0 +1,7 @@
+-r engine/requirements.txt
+homeassistant==2026.10.4
+jsonschema==4.26.0
+pytest==9.0.3
+pytest-homeassistant-custom-component==0.13.375
+PyYAML==6.0.3
+ruff==0.17.7

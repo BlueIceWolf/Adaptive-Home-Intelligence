@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["operation", "transaction_id", "installation_id", "access_key"],
+  "properties": {
+    "operation": {"enum": ["prepare", "status", "commit", "cancel"]},
+    "transaction_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{32,128}$"},
+    "installation_id": {"type": "string", "minLength": 1, "maxLength": 128},
+    "access_key": {"type": "string", "pattern": "^[A-Za-z0-9+/]{43}=$"},
+    "mode": {"enum": ["enroll", "recover", "rotate"]}
+  },
+  "allOf": [{"if": {"properties": {"operation": {"const": "prepare"}}}, "then": {"required": ["mode"]}}]
+}

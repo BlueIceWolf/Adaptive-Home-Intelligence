@@ -1,0 +1,16 @@
+.git
+.github
+.kioku
+.venv
+.venv-linux
+.test-python
+dist
+build
+.env
+config
+__pycache__
+integration
+tests
+
+.test-tmp
+.env*

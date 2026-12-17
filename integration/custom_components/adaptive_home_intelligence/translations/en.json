@@ -1,0 +1,95 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to AHI Engine",
+        "description": "Enter the HTTPS address and verified fingerprint. Use the administrator code from app options for a new pairing. Saved transactions can resume without a new code.",
+        "data": {
+          "url": "Engine URL",
+          "certificate_fingerprint": "SHA-256 certificate fingerprint",
+          "pairing_code": "App administrator authorization code",
+          "recover_pairing": "Replace the saved pairing with fresh administrator authorization"
+        }
+      },
+      "confirm": {
+        "title": "Confirm discovered Engine",
+        "description": "Verify the peer at {url}. Compare the fingerprint with the app log. Enter the administrator code from app options for a new pairing; it may be omitted when resuming.",
+        "data": {
+          "certificate_fingerprint": "SHA-256 certificate fingerprint",
+          "pairing_code": "App administrator authorization code"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Reauthenticate AHI Engine",
+        "description": "Verify the changed certificate and enter the app administrator authorization code.",
+        "data": {
+          "certificate_fingerprint": "SHA-256 certificate fingerprint",
+          "pairing_code": "App administrator authorization code",
+          "url": "New HTTPS URL (optional)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "The Engine could not be reached.",
+      "invalid_fingerprint": "The certificate fingerprint is invalid.",
+      "unknown": "Unexpected setup error.",
+      "authorization_required": "Set a fresh administrator code in the app options and enable pairing. The saved transaction is retained.",
+      "storage_error": "The pairing journal could not be saved safely. Check disk space and permissions, then retry.",
+      "engine_upgrade_required": "This Engine does not support resumable pairing yet. Update the Engine first.",
+      "invalid_url": "Use an HTTPS base URL without credentials, path or query parameters."
+    },
+    "abort": {
+      "invalid_discovery": "The discovered Engine is invalid.",
+      "already_configured": "This Engine is already configured.",
+      "reauth_successful": "Reauthentication successful.",
+      "unknown": "The configuration entry no longer exists.",
+      "reconfigure_successful": "Connection settings updated."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "engine_reachable": {
+        "name": "Engine reachable"
+      },
+      "connection_authenticated": {
+        "name": "Connection authenticated"
+      }
+    },
+    "sensor": {
+      "engine_version": {
+        "name": "Engine version"
+      },
+      "core_version": {
+        "name": "Core version"
+      },
+      "protocol_version": {
+        "name": "Protocol version"
+      },
+      "connection_status": {
+        "name": "Connection status"
+      },
+      "last_successful_connection": {
+        "name": "Last successful connection"
+      },
+      "compatibility_status": {
+        "name": "Compatibility status"
+      },
+      "last_connection_error": {
+        "name": "Last connection error"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Engine address",
+        "data": {
+          "url": "Engine HTTPS URL"
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Enter a valid HTTPS base URL without credentials."
+    }
+  }
+}

@@ -1,6 +1,8 @@
 __pycache__/
 *.py[cod]
 .venv/
+.venv-linux/
+.test-python/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
@@ -11,3 +13,5 @@ config/
 *.sqlite*
 dist/
 build/
+
+.test-tmp/

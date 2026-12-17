@@ -18,8 +18,11 @@ These rules apply throughout the repository.
 
 ## Core and Engine
 
-- Keep both components and the versioned protocol in this repository. Core is the sole HA bridge and authority for actions; Engine has no HA or Supervisor credentials.
+- Keep both components and the versioned protocol in this repository. Core is the sole HA bridge and authority for actions; Engine has no Home Assistant API credentials. In HA OS, the Supervisor provides a token used only for documented app-info and discovery endpoints.
 - Follow docs/protocol-security.md. Never disable certificate validation, expose unauthenticated control endpoints, or grant broad host privileges for convenience.
 - Maintain separate component versions and protocol compatibility tests. Do not publish a release until the packaging, upgrade, pairing and disconnection paths have been verified.
 
 - Discover Engine automatically where supported and enroll credentials from Core after authenticated bootstrap and administrator confirmation. Never require users to copy permanent tokens or treat discovery alone as authentication.
+
+- During initial development, GitHub Actions must use workflow_dispatch only. No automatic runs on pushes, pull requests, schedules or tags. Batch related changes and run local checks where possible.
+- Keep component source in integration/, apps/ and engine/. Use root-context image builds and distribution packages where needed. Learn only from authorized available sensors, with explicit opt-in for personal patterns.
