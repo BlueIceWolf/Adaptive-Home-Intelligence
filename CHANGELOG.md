@@ -2,9 +2,6 @@
 
 ## Unreleased
 
-- Fix App startup when Supervisor creates root-owned private options.json; grant only the Engine group read access before dropping privileges.
-- Exercise private Supervisor options, App restarts and symlink rejection in both architecture smoke tests.
-
 - Establish project architecture, development rules, security and privacy requirements.
 - Define source-available licensing and the initial release roadmap.
 
@@ -25,6 +22,12 @@
 - Make rotation/revocation idempotent across restarts, cancel superseded/legacy preparations on unpairing, and migrate development credentials into a private Core journal.
 - Prepare HACS release and manual ZIP assets, independent component updates, explicit App architecture labels/healthchecks/autostart, and secret-free system logs.
 - Provide tested-image artifacts without publication and a compact owner-operated live acceptance checklist.
+
+## 0.1.0-alpha.2 – App startup hotfix
+
+- Fix App startup when Supervisor creates root-owned private options.json; grant only the Engine group read access before dropping privileges.
+- Exercise private Supervisor options, App restarts and symlink rejection in both architecture smoke tests.
+- Keep the Engine unprivileged and protocol 1.0 compatible; no changes to pairing or stored identity.
 
 ## 0.1.0-alpha.1 – experimental prerelease
 

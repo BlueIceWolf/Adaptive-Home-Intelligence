@@ -1,6 +1,6 @@
-# Adaptive Home Intelligence 0.1.0 Alpha 1 installieren
+# Adaptive Home Intelligence 0.1.0 Alpha 2 installieren
 
-[English instructions](installation.md) · [Experimentelle Vorabversion](https://github.com/BlueIceWolf/Adaptive-Home-Intelligence/releases/tag/v0.1.0-alpha.1) · [Live-Checkliste](live-test.md)
+[English instructions](installation.md) · [Experimentelle Vorabversion](https://github.com/BlueIceWolf/Adaptive-Home-Intelligence/releases/tag/v0.1.0-alpha.2) · [Live-Checkliste](live-test.md)
 
 Diese experimentelle Alpha beobachtet ausschließlich Verbindung und Versions-/Statusdaten. Sie steuert keine Geräte, verändert keine Automationen, erstellt keine Bewohnerprofile und benötigt kein KI-Modell. Private Haushaltsdaten werden nicht an externe Anbieter übertragen. Die praktischen HA-, HACS- und Hardwaretests übernimmt der Projektinhaber; die Alpha ist nicht als produktionsreif freigegeben.
 
@@ -10,25 +10,29 @@ Home Assistant Core ab 2026.10.4; für die App zusätzlich HA OS/Supervisor. Unt
 
 - App-Repository: `https://github.com/BlueIceWolf/Adaptive-Home-Intelligence`
 - Benutzerdefiniertes HACS-Repository: `https://github.com/BlueIceWolf/Adaptive-Home-Intelligence`, Kategorie **Integration**
-- Engine-Image: `ghcr.io/blueicewolf/ahi-engine:0.1.0-alpha.1`
-- Installationsdateien und SHA-256-Prüfsummen: [Release v0.1.0-alpha.1](https://github.com/BlueIceWolf/Adaptive-Home-Intelligence/releases/tag/v0.1.0-alpha.1)
+- Engine-Image: `ghcr.io/blueicewolf/ahi-engine:0.1.0-alpha.2`
+- Installationsdateien und SHA-256-Prüfsummen: [Release v0.1.0-alpha.2](https://github.com/BlueIceWolf/Adaptive-Home-Intelligence/releases/tag/v0.1.0-alpha.2)
+
+## Update von 0.1.0-alpha.1
+
+Im App-Bereich nach Updates suchen, **AHI Engine 0.1.0-alpha.2** aktualisieren und starten. Diese Version behebt den Startabbruch beim Lesen der privaten Supervisor-Konfiguration. Vorhandene App-Daten beibehalten; eine Deinstallation ist nicht erforderlich. Falls die Integration bereits installiert ist, in HACS auf `v0.1.0-alpha.2` aktualisieren und HA neu starten. Das Protokoll bleibt 1.0, Kopplung und Identität bleiben erhalten. Anschließend den Verbindungsstatus kontrollieren.
 
 ## Erstinstallation
 
 1. [App-Repository hinzufügen](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FBlueIceWolf%2FAdaptive-Home-Intelligence). Alternativ unter Einstellungen > Apps > App installieren > Repositories die oben genannte URL eintragen. Diese URL während der Installation beibehalten; eine Branch-URL erzeugt ein anderes Supervisor-Repository.
 2. **AHI Engine** installieren, automatischen Start einschalten und starten. Host-Netzwerk, privilegierten Modus und HA-API-Zugriff nicht einschalten. Den erfolgreichen Start kontrollieren.
-3. [Repository in HACS öffnen](https://my.home-assistant.io/redirect/hacs_repository/?owner=BlueIceWolf&repository=Adaptive-Home-Intelligence&category=integration) oder in HACS als benutzerdefiniertes Repository der Kategorie Integration hinzufügen. Vorabversionen anzeigen und `v0.1.0-alpha.1` wählen. HACS installiert `adaptive_home_intelligence-hacs.zip`. Je nach HA-Version heißt der Bereich Marketplace.
+3. [Repository in HACS öffnen](https://my.home-assistant.io/redirect/hacs_repository/?owner=BlueIceWolf&repository=Adaptive-Home-Intelligence&category=integration) oder in HACS als benutzerdefiniertes Repository der Kategorie Integration hinzufügen. Vorabversionen anzeigen und `v0.1.0-alpha.2` wählen. HACS installiert `adaptive_home_intelligence-hacs.zip`. Je nach HA-Version heißt der Bereich Marketplace.
 4. Nach der Installation Home Assistant neu starten.
 5. [Integration hinzufügen](https://my.home-assistant.io/redirect/config_flow_start/?domain=adaptive_home_intelligence) oder die automatisch erkannte Engine unter Einstellungen > Geräte & Dienste auswählen. Fehlt die Erkennung, die manuelle HTTPS-Verbindung verwenden. Die App-Adresse aus den Supervisor-App-Informationen übernehmen; keine allgemeingültige interne Adresse voraussetzen.
 6. In der Engine-App einen frischen zufälligen `pairing_code` im geschützten Feld setzen, möglichst mindestens 32 ASCII-Zeichen. `pairing_enabled` einschalten und Engine neu starten. Innerhalb von fünf Minuten den öffentlichen SHA-256-Fingerprint aus dem vertrauenswürdigen App-Protokoll im Core prüfen und den selbst gesetzten Administratorcode eingeben. Den permanenten 256-Bit-Schlüssel erzeugt und speichert Core automatisch – diesen Schlüssel niemals manuell kopieren.
 7. Nach erfolgreicher Kopplung `pairing_enabled` ausschalten und den App-Code leeren. Weitere Neustarts verwenden die gespeicherte Kopplung. Administratorcodes und private Schlüssel erscheinen nicht im Systemprotokoll.
-8. Die sieben Sensoren und zwei Binärsensoren prüfen: Core/Engine `0.1.0-alpha.1`, Protokoll `1.0`, verbunden/kompatibel sowie erreichbar/authentifiziert. Der letzte Fehler darf leer sein. Danach die [Live-Checkliste](live-test.md) für Neustarts, Verbindungsabbruch, Diagnose und Entkopplung durchführen.
+8. Die sieben Sensoren und zwei Binärsensoren prüfen: Core/Engine `0.1.0-alpha.2`, Protokoll `1.0`, verbunden/kompatibel sowie erreichbar/authentifiziert. Der letzte Fehler darf leer sein. Danach die [Live-Checkliste](live-test.md) für Neustarts, Verbindungsabbruch, Diagnose und Entkopplung durchführen.
 
 Die Direktlinks verwenden den offiziellen Dienst My Home Assistant; dort wird die eigene HA-Adresse gewählt. Sie schaffen keinen Fernzugriff. Falls ein Link in der eingesetzten Version nicht verfügbar ist, die beschriebenen Menüpunkte verwenden.
 
 ## Manuelle Installation statt HACS
 
-[`adaptive_home_intelligence-0.1.0-alpha.1.zip`](https://github.com/BlueIceWolf/Adaptive-Home-Intelligence/releases/download/v0.1.0-alpha.1/adaptive_home_intelligence-0.1.0-alpha.1.zip) und die zugehörige `.sha256`-Datei herunterladen. Unter Windows `Get-FileHash DATEI.zip -Algorithm SHA256`, unter Linux `sha256sum --check DATEI.sha256` verwenden. Das versionierte ZIP nach `/config` entpacken; der Pfad muss `/config/custom_components/adaptive_home_intelligence/manifest.json` ergeben. Anschließend HA neu starten.
+[`adaptive_home_intelligence-0.1.0-alpha.2.zip`](https://github.com/BlueIceWolf/Adaptive-Home-Intelligence/releases/download/v0.1.0-alpha.2/adaptive_home_intelligence-0.1.0-alpha.2.zip) und die zugehörige `.sha256`-Datei herunterladen. Unter Windows `Get-FileHash DATEI.zip -Algorithm SHA256`, unter Linux `sha256sum --check DATEI.sha256` verwenden. Das versionierte ZIP nach `/config` entpacken; der Pfad muss `/config/custom_components/adaptive_home_intelligence/manifest.json` ergeben. Anschließend HA neu starten.
 
 Das flache `adaptive_home_intelligence-hacs.zip` ist ausschließlich für HACS gedacht und darf nicht direkt nach `/config` entpackt werden.
 
@@ -44,7 +48,7 @@ HA-Konfiguration einschließlich des privaten `.storage`-Journals und das vollst
 
 ## Eigenständiger Docker-Container
 
-Nach Veröffentlichung `docker pull ghcr.io/blueicewolf/ahi-engine:0.1.0-alpha.1` verwenden. Das Multiarch-Image wählt die passende Architektur. Ein benanntes Volume nach `/data` einbinden und HTTPS nur an die gewünschte private Schnittstelle binden. Mit `AHI_PAIRING_ENABLED=true` wird ohne vorgegebenen Code ein temporärer Code ausschließlich in `/data/pairing_authorization.json` gespeichert; vertrauenswürdig lokal auslesen und nicht teilen. Nach der Kopplung mit demselben Volume und deaktivierter Kopplung neu erstellen. Die ausführlichen Docker- und Sicherungsschritte stehen in der [englischen Anleitung](installation.md#standalone-docker).
+Nach Veröffentlichung `docker pull ghcr.io/blueicewolf/ahi-engine:0.1.0-alpha.2` verwenden. Das Multiarch-Image wählt die passende Architektur. Ein benanntes Volume nach `/data` einbinden und HTTPS nur an die gewünschte private Schnittstelle binden. Mit `AHI_PAIRING_ENABLED=true` wird ohne vorgegebenen Code ein temporärer Code ausschließlich in `/data/pairing_authorization.json` gespeichert; vertrauenswürdig lokal auslesen und nicht teilen. Nach der Kopplung mit demselben Volume und deaktivierter Kopplung neu erstellen. Die ausführlichen Docker- und Sicherungsschritte stehen in der [englischen Anleitung](installation.md#standalone-docker).
 
 ## Bekannte Einschränkungen
 

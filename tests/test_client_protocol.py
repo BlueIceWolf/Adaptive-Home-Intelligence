@@ -43,7 +43,7 @@ class ClientProtocolTests(unittest.IsolatedAsyncioTestCase):
     async def test_identity_and_protocol_are_checked_after_reconnection(self):
         valid = {
             "engine_id": "engine-1",
-            "engine_version": "0.1.0-alpha.1",
+            "engine_version": "0.1.0-alpha.2",
             "protocol": {"major": 1, "minor": 0},
             "capabilities": [],
         }
