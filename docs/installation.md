@@ -1,43 +1,35 @@
-# Alpha installation
+# Install Adaptive Home Intelligence 0.1.0 Alpha 1
 
-Core and Engine remain `0.1.0-alpha.1`, protocol `1.0`. This is a technical observation-only alpha: no AI provider, resident learning, entity control or automation changes are implemented. The current source is prepared for an explicitly authorized manual build; the owner performs HA UI/App installation acceptance. See [the live checklist](live-test.md) and [current verification record](alpha-readiness.md).
+[Deutsche Anleitung](installation-de.md) · [Experimental prerelease](https://github.com/BlueIceWolf/Adaptive-Home-Intelligence/releases/tag/v0.1.0-alpha.1) · [Live-test checklist](live-test.md)
 
-## What is available
+This experimental alpha only observes its connection and version/status information. It does not control devices, modify automations, collect resident profiles, require a model or transmit household data to an external provider. Practical HA OS, HACS and hardware acceptance is performed by the owner; successful automated tests do not establish production readiness.
 
-- The manual ZIP is built locally and by the existing Build workflow. It extracts directly into `/config`.
-- HACS release installation is prepared through `hacs.json`, the root manifest metadata and a separate flat ZIP. It is not a confirmed HACS installation. HACS requires a published GitHub release containing the matching asset; the default branch is deliberately hidden as a download source. Adding the repository before that release exists is insufficient.
-- The HA App repository points to a GHCR multiarch image. App installation requires the tested image to be published and accessible to Supervisor. No publication or merge is performed by preparing these files.
-- Standalone Docker uses the same root Dockerfile and tested image. AMD64 is always built by Build; ARM64 is optional unless publication was explicitly selected, in which case both are built and smoke-tested.
+## Requirements and installation sources
 
-The repository currently has neither an approved alpha publication nor a proven HA OS installation. Do not substitute an untested image or disable TLS verification to make installation proceed.
+- Home Assistant Core 2026.10.4 or newer; Home Assistant OS/Supervisor is needed for the App route. Newer HA releases remain subject to the live checklist.
+- AMD64 or ARM64/AArch64. The App and standalone container use the same multiarch image: `ghcr.io/blueicewolf/ahi-engine:0.1.0-alpha.1`.
+- App repository: `https://github.com/BlueIceWolf/Adaptive-Home-Intelligence`.
+- HACS custom repository: `https://github.com/BlueIceWolf/Adaptive-Home-Intelligence`, category Integration. HACS is optional; the manual ZIP is an alternative.
+- Use only matching release assets and their SHA-256 files from [v0.1.0-alpha.1](https://github.com/BlueIceWolf/Adaptive-Home-Intelligence/releases/tag/v0.1.0-alpha.1). Back up HA and keep the first test separate from critical home functions.
 
-## Build and publication gates
+## First setup
 
-See [release preparation](release-preparation.md). The existing workflows are manual-only. Initial Build defaults remain `publish_container: false`, `arm64: false`; select ARM64 explicitly when preparing both architectures. Build runs the full Linux suite and packages Core, then builds and smoke-tests the images. Package/image artifacts are available without publication. Publication requires a separate explicit selection and uses only the saved, checked images from that same successful run.
+1. [Add the App repository](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FBlueIceWolf%2FAdaptive-Home-Intelligence), or open Settings > Apps > Install app > Repositories and enter the repository URL above. Keep this URL stable; do not switch to a branch URL during an installation.
+2. Install **AHI Engine**, enable Start on boot, and start it. Leave host networking, privileged mode and Home Assistant API access disabled. Check that the App starts successfully.
+3. [Open the HACS repository](https://my.home-assistant.io/redirect/hacs_repository/?owner=BlueIceWolf&repository=Adaptive-Home-Intelligence&category=integration), or add the URL as a custom Integration repository in HACS. Show prereleases and choose `v0.1.0-alpha.1`. HACS installs `adaptive_home_intelligence-hacs.zip`. On newer HA versions the corresponding page may be labelled Marketplace.
+4. Restart Home Assistant when installation is complete.
+5. [Add the integration](https://my.home-assistant.io/redirect/config_flow_start/?domain=adaptive_home_intelligence), or accept the discovered **Adaptive Home Intelligence** Engine in Settings > Devices & services. If discovery is absent, use manual HTTPS setup with the reachable App hostname/standalone address; do not guess an installation-specific hostname.
+6. In the Engine App configuration, set a fresh random `pairing_code` in the protected field (preferably 32 ASCII characters), enable `pairing_enabled`, and restart Engine. The authorization window lasts five minutes. Copy the public SHA-256 certificate fingerprint from its trusted App log, verify it in the Core flow, and enter the administrator code you configured. Core generates and stores the permanent 256-bit key automatically; never copy that key yourself.
+7. After successful pairing, disable `pairing_enabled` and clear `pairing_code` in App configuration. Subsequent restarts use the persisted credential. Administrator codes and private keys are never printed in system logs.
+8. Check seven sensors and two binary sensors: Core/Engine `0.1.0-alpha.1`, protocol `1.0`, connected/compatible and reachable/authenticated. The last-error value may be empty. Follow the [live checklist](live-test.md) for HA/Engine restart, outage, diagnostics and removal tests.
 
-The supported test target is HA Core 2026.10.4 with Python 3.14.2+ on Linux. A newer HA installation must be recorded and checked by the owner. Native Windows tests of the production pairing client/server do not verify HA's UI or lifecycle.
+These My Home Assistant links use the official redirect service and ask for your own HA address. They do not provide remote access to your installation. If a link is unavailable on your HA version, use the equivalent UI steps above.
 
-## Home Assistant App
+## Manual Core installation
 
-1. Back up the separate HA installation. Use Settings > Apps > Install app > Repositories. After the approved merge, add `https://github.com/BlueIceWolf/Adaptive-Home-Intelligence`. For a deliberately approved branch test, use `https://github.com/BlueIceWolf/Adaptive-Home-Intelligence#foundation/manual-verification`. Keep one URL throughout the test: changing the branch changes the Supervisor repository ID and app data location.
-2. Install **AHI Engine** only after its matching registry image is available. The app supports `amd64` and `aarch64`, starts automatically at the application stage and runs the actual Engine without root privileges. Leave privileged mode, host networking, host mounts and HA API permissions disabled.
-3. For a new pairing, set `pairing_code` in the protected App configuration field to a fresh random ASCII code, preferably 32 characters or more. Enable `pairing_enabled` and start/restart the app. A supplied code must contain 16–128 ASCII characters. Empty codes are rejected in app mode when pairing is enabled.
-4. Copy only the public SHA-256 certificate fingerprint from the app log. Administrator codes, permanent keys and Supervisor tokens are not printed to system logs. Use the code you set in App configuration when Core requests authorization.
-5. Pair within five minutes. Disable `pairing_enabled` and clear `pairing_code` after completion; an active window also closes after a committed transaction. A later intentional repair needs a fresh window/code. Ordinary restarts with pairing disabled retain the connection.
+Download [`adaptive_home_intelligence-0.1.0-alpha.1.zip`](https://github.com/BlueIceWolf/Adaptive-Home-Intelligence/releases/download/v0.1.0-alpha.1/adaptive_home_intelligence-0.1.0-alpha.1.zip) and its `.sha256` file. Verify with `sha256sum --check FILE.sha256` on Linux or `Get-FileHash FILE.zip -Algorithm SHA256` on Windows. Extract into `/config`, preserving `custom_components/adaptive_home_intelligence/`, and restart HA. The resulting manifest must be `/config/custom_components/adaptive_home_intelligence/manifest.json`.
 
-The App uses only `/addons/self/info` and discovery registration/removal. These documented endpoints do not require general Supervisor API access. `homeassistant_api` and `hassio_api` remain false. Discovery conveys a location and ID, not certificate trust.
-
-## Core: manual ZIP
-
-Use `adaptive_home_intelligence-0.1.0-alpha.1.zip`, not the HACS ZIP. Compare its SHA-256 against its `.sha256` file. On Linux use `sha256sum --check FILE.sha256`; on Windows use `Get-FileHash FILE.zip -Algorithm SHA256`.
-
-Extract into the HA configuration directory. The manifest must become `/config/custom_components/adaptive_home_intelligence/manifest.json`. Restart HA Core. Do not create an extra nested directory. The archive includes the unchanged project license and DE/EN translations.
-
-## Core: HACS (prepared, not live-tested)
-
-After an approved prerelease has been published, add `BlueIceWolf/Adaptive-Home-Intelligence` to HACS custom repositories as **Integration**. Show prereleases, select `0.1.0-alpha.1`, and let HACS install `adaptive_home_intelligence-hacs.zip`. Restart HA if requested. This asset has `manifest.json`, Python modules and translations at its root because HACS extracts it into the integration directory. It is not the manual `/config` archive.
-
-The source of truth remains `integration/custom_components/adaptive_home_intelligence/`. The root `manifest.json` is HACS discovery metadata and is checked against the canonical manifest by the package builder. No second Python implementation is maintained at the repository root. See the [HACS release configuration](https://hacs.dev/docs/publish/start/) and [integration requirements](https://hacs.dev/docs/publish/integration/).
+Do not manually extract the flat HACS archive into `/config`: HACS extracts that separate asset into the integration domain directory. The root repository manifest is HACS metadata checked against the canonical source under `integration/`; it is not a second implementation.
 
 ## Pairing and recovery in HA
 

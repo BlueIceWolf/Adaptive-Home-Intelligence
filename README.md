@@ -2,7 +2,7 @@
 
 Adaptive Home Intelligence (AHI) is a planned Home Assistant custom integration for learning household patterns, interpreting device states and coordinating bounded, explainable actions.
 
-**Status: first-live-test preparation.** Version `0.1.0-alpha.1` provides HTTPS status observation and durable, resumable pairing. It does not implement AI providers, resident learning, device control or automation changes. Native Windows network/storage regressions run locally; the owner performs practical HA UI/App acceptance after an approved successful manual build. See [current readiness](docs/alpha-readiness.md) and [the live checklist](docs/live-test.md). No merge, Actions run or publication is performed automatically.
+**Status: experimental 0.1.0 Alpha 1.** Core and Engine provide HTTPS status observation and durable, resumable pairing. No AI provider, resident learning, device control or automation changes are implemented. Practical HA OS/HACS and hardware acceptance remains with the project owner. [Install (English)](docs/installation.md) · [Installieren (Deutsch)](docs/installation-de.md) · [Prerelease](https://github.com/BlueIceWolf/Adaptive-Home-Intelligence/releases/tag/v0.1.0-alpha.1).
 
 ## Principles
 
@@ -26,6 +26,6 @@ AHI consists of Core (a native Home Assistant integration) and Engine (a Home As
 
 ## Setup
 
-The administrator confirms the discovered Engine using its SHA-256 certificate fingerprint and a short-lived code entered through the protected App configuration field. Core then generates and enrolls a unique permanent credential automatically. No permanent token is manually copied. The current development branch and image are not yet available through the normal HA OS app store; see [installation status](docs/installation.md).
+The administrator confirms the discovered Engine using its SHA-256 certificate fingerprint and a short-lived code entered through the protected App configuration field. Core then generates and enrolls a unique permanent credential automatically. No permanent token is manually copied. Use the versioned experimental image and release packages described in the [installation instructions](docs/installation.md).
 
 See [docs/installation.md](docs/installation.md) for the first alpha test.

@@ -23,4 +23,11 @@
 - Prepare HACS release and manual ZIP assets, independent component updates, explicit App architecture labels/healthchecks/autostart, and secret-free system logs.
 - Provide tested-image artifacts without publication and a compact owner-operated live acceptance checklist.
 
-No software release has been published.
+## 0.1.0-alpha.1 – experimental prerelease
+
+- HTTPS-only status observation, persistent Engine identity/TLS certificate and Core-generated access credentials.
+- Durable resumable pairing, rotation, administrator recovery and authenticated unpairing.
+- App and standalone multiarch container, HACS release ZIP and manual integration ZIP.
+- English/German installation instructions; no AI provider, resident learning or device/automation control.
+
+Practical HA OS/HACS and hardware acceptance is still required; this alpha is not production-ready.

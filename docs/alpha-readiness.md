@@ -1,6 +1,6 @@
-# Alpha readiness – durable pairing and owner live test
+# Alpha readiness â€“ durable pairing and owner live test
 
-Date: 2026-12-17. Core/Engine `0.1.0-alpha.1`, protocol `1.0`. Status: **prepared for an explicitly authorized manual build; practical HA acceptance is pending**.
+Date: 2026-12-17. Core/Engine `0.1.0-alpha.1`, protocol `1.0`. Historical local verification record before the first hosted Linux build. The current hosted build/publication results are recorded in PR #1 and the v0.1.0-alpha.1 prerelease; practical HA acceptance remains pending.
 
 ## Implemented and reviewed
 

@@ -8,6 +8,11 @@ on:
         required: true
         default: false
         type: boolean
+      tested_run_id:
+        description: "Publish tested image artifacts from this successful Build run (no rebuild)"
+        required: false
+        default: ""
+        type: string
       arm64:
         description: "Build and smoke-test ARM64 in addition to AMD64"
         required: true
@@ -23,11 +28,20 @@ concurrency:
 
 jobs:
   build:
+    if: inputs.tested_run_id == '' || !inputs.publish_container
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
       contents: read
     steps:
+      - name: Validate build inputs
+        env:
+          TESTED_RUN_ID: ${{ inputs.tested_run_id }}
+        run: |
+          if [[ -n "$TESTED_RUN_ID" ]]; then
+            echo "tested_run_id requires publish_container=true" >&2
+            exit 1
+          fi
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -98,15 +112,58 @@ jobs:
           retention-days: 7
 
   publish:
-    if: inputs.publish_container
+    if: always() && inputs.publish_container && (needs.build.result == 'success' || (needs.build.result == 'skipped' && inputs.tested_run_id != ''))
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
       packages: write
+      actions: read
     steps:
+      - name: Verify the selected successful source run
+        if: inputs.tested_run_id != ''
+        env:
+          TESTED_RUN_ID: ${{ inputs.tested_run_id }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import re
+          from urllib.request import Request, urlopen
+
+          run_id = os.environ["TESTED_RUN_ID"]
+          if not re.fullmatch(r"[0-9]+", run_id):
+              raise SystemExit("tested_run_id must be numeric")
+          repository = os.environ["GITHUB_REPOSITORY"]
+          def get(path):
+              request = Request(
+                  f"https://api.github.com/repos/{repository}/{path}",
+                  headers={"Authorization": f"Bearer {os.environ['GH_TOKEN']}", "Accept": "application/vnd.github+json"},
+              )
+              with urlopen(request, timeout=30) as response:
+                  return json.load(response)
+          source = get(f"actions/runs/{run_id}")
+          workflow = get("actions/workflows/build.yml")
+          if source["conclusion"] != "success" or source["event"] != "workflow_dispatch" or source["workflow_id"] != workflow["id"]:
+              raise SystemExit("Source must be a successful manual Build run")
+          source_tree = get(f"git/commits/{source['head_sha']}")["tree"]["sha"]
+          current_tree = get(f"git/commits/{os.environ['GITHUB_SHA']}")["tree"]["sha"]
+          if source_tree != current_tree:
+              raise SystemExit("Current source tree differs from the tested source tree")
+          print(f"Reusing tested images from run {run_id}, commit {source['head_sha']}")
+          PY
+      - name: Download images from the selected tested run
+        if: inputs.tested_run_id != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: ahi-tested-container-images
+          path: images
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.tested_run_id }}
       - name: Download tested container images
+        if: inputs.tested_run_id == ''
         uses: actions/download-artifact@v4
         with:
           name: ahi-tested-container-images
