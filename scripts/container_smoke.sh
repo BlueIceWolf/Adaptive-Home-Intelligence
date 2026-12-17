@@ -104,13 +104,24 @@ docker stop --time 10 "$name" >/dev/null
 test "$(docker inspect --format '{{.State.ExitCode}}' "$name")" = "0"
 docker start "$name" >/dev/null
 
+# Docker may allocate another ephemeral host port when restarting the container.
+binding="$(docker port "$name" 8443/tcp | head -n 1)"
+port="${binding##*:}"
+url="https://127.0.0.1:${port}"
+ready=false
 for _ in $(seq 1 30); do
   if curl --silent --fail --cacert "$temporary_directory/server.crt" \
     "$url/health" >"$temporary_directory/restarted-health.json"; then
+    ready=true
     break
   fi
   sleep 1
 done
+if [ "$ready" != true ]; then
+  echo "Restarted Engine health endpoint did not become ready" >&2
+  exit 1
+fi
+
 test "$(python -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["engine_id"])' \
   "$temporary_directory/restarted-health.json")" = "$engine_id"
 docker cp "$name:/data/certificates/server.crt" "$temporary_directory/restarted-server.crt"
