@@ -113,7 +113,7 @@ async def test_core_config_flow_pairs_over_pinned_tls_and_reconnects(hass):
                 for state in states
                 if "last_connection_error" not in state.entity_id
             )
-            assert any(state.state == "0.1.0-alpha.1" for state in states)
+            assert any(state.state == "0.1.0-alpha.2" for state in states)
             assert any(state.state == "1.0" for state in states)
 
             await hass.async_add_executor_job(server.shutdown)

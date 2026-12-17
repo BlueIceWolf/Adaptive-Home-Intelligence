@@ -9,7 +9,7 @@ class HealthTests(unittest.TestCase):
             health_response(),
             {
                 "status": "ok",
-                "engine_version": "0.1.0-alpha.1",
+                "engine_version": "0.1.0-alpha.2",
                 "protocol": {"major": 1, "minor": 0},
             },
         )

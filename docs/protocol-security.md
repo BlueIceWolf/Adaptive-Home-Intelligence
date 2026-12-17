@@ -2,7 +2,7 @@
 
 ## Current observation-only alpha
 
-Core/Engine `0.1.0-alpha.1` use protocol `1.0`. The implemented surface is minimal health, authenticated version/capability polling and administrator-authorized credential lifecycle operations. There are no device-control, automation, resident-learning, model-provider or household-data transfer endpoints. Ordinary HA automations remain independent.
+Core/Engine `0.1.0-alpha.2` use protocol `1.0`. The implemented surface is minimal health, authenticated version/capability polling and administrator-authorized credential lifecycle operations. There are no device-control, automation, resident-learning, model-provider or household-data transfer endpoints. Ordinary HA automations remain independent.
 
 Core always initiates HTTPS with an explicitly verified SHA-256 certificate fingerprint and refuses redirects/plaintext. Engine requires TLS 1.3. Discovery supplies only a location/Engine ID; it never grants certificate trust or changes a stored pin. Reconfiguration must verify the same Engine identity through the administrator's trusted channel. Responses and connection lifetimes are bounded.
 

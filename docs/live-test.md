@@ -11,7 +11,7 @@ Bereits automatisiert geprüft: produktiver Core-Kopplungsclient und Engine-Serv
 - [ ] **Integration installieren:** Manuelles versioniertes ZIP nach `/config` entpacken oder den vorbereiteten HACS-Weg mit veröffentlichtem Prerelease verwenden; HA neu starten.
 - [ ] **Erkennung:** Entdeckte Engine wird angeboten; URL/ID übernommen. Manuelle HTTPS-Verbindung als Alternative testen. Keine doppelten Einträge bei erneuter Erkennung.
 - [ ] **Koppeln:** Frischen zufälligen Code im geschützten App-Feld setzen, Kopplung aktivieren/starten; Fingerprint aus vertrauenswürdigem Protokoll prüfen. Code im Core eingeben. Anschließend App-Kopplung deaktivieren und Code leeren.
-- [ ] **Status:** Sieben Sensoren und zwei Binärsensoren vorhanden; Versionen `0.1.0-alpha.1`, Protokoll `1.0`, verbunden/authentifiziert/kompatibel. Keine Zugangsdaten in Attributen oder Diagnoseexport.
+- [ ] **Status:** Sieben Sensoren und zwei Binärsensoren vorhanden; Versionen `0.1.0-alpha.2`, Protokoll `1.0`, verbunden/authentifiziert/kompatibel. Keine Zugangsdaten in Attributen oder Diagnoseexport.
 - [ ] **HA-Neustart:** Verbindung ohne neue Kopplung wiederhergestellt; private Kopplungsdatei bleibt vorhanden.
 - [ ] **Engine-Neustart:** ID, Zertifikat und Schlüssel bleiben erhalten; Wiederverbindung mit deaktivierter Kopplung.
 - [ ] **Ausfall:** Engine stoppen oder Netzwerk gezielt unterbrechen; Status wird nicht verfügbar. Wiederherstellen und automatische Verbindung kontrollieren. Bestehende Automationen müssen unberührt bleiben.

@@ -13,7 +13,7 @@ RUN python -m pip install --no-cache-dir -r /tmp/requirements-engine.txt
 LABEL io.hass.type="app" \
       io.hass.name="AHI Engine" \
       io.hass.description="Local HTTPS observation engine" \
-      io.hass.version="0.1.0-alpha.1" \
+      io.hass.version="0.1.0-alpha.2" \
       org.opencontainers.image.source="https://github.com/BlueIceWolf/Adaptive-Home-Intelligence"
 
 WORKDIR /app

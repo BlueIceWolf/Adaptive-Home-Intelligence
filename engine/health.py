@@ -1,6 +1,6 @@
 """Public health response without installation-specific information."""
 
-ENGINE_VERSION = "0.1.0-alpha.1"
+ENGINE_VERSION = "0.1.0-alpha.2"
 PROTOCOL_MAJOR = 1
 PROTOCOL_MINOR = 0
 

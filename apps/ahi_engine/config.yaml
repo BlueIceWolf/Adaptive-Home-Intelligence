@@ -1,7 +1,7 @@
 name: "AHI Engine"
 slug: "ahi_engine"
 description: "Local HTTPS engine for Adaptive Home Intelligence"
-version: "0.1.0-alpha.1"
+version: "0.1.0-alpha.2"
 homeassistant: "2026.10.4"
 image: "ghcr.io/blueicewolf/ahi-engine"
 arch:
