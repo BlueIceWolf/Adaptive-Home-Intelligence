@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fix App startup when Supervisor creates root-owned private options.json; grant only the Engine group read access before dropping privileges.
+- Exercise private Supervisor options, App restarts and symlink rejection in both architecture smoke tests.
+
 - Establish project architecture, development rules, security and privacy requirements.
 - Define source-available licensing and the initial release roadmap.
 

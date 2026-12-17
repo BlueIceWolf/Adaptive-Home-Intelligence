@@ -127,4 +127,6 @@ test "$(python -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="
 docker cp "$name:/data/certificates/server.crt" "$temporary_directory/restarted-server.crt"
 test "$(sha256sum "$temporary_directory/restarted-server.crt" | cut -d ' ' -f 1)" = "$certificate_digest"
 
+bash scripts/app_options_smoke.sh "$image"
+
 echo "Container smoke test passed for $image"
