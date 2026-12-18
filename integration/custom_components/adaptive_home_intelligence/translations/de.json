@@ -76,20 +76,80 @@
       },
       "last_connection_error": {
         "name": "Letzter Verbindungsfehler"
+      },
+      "energy_selection": {
+        "name": "Energie-Sensorauswahl",
+        "state": {
+          "disabled": "Deaktiviert",
+          "ready": "Bereit",
+          "partial": "Teilweise verfügbar",
+          "invalid_configuration": "Ungültige Auswahl",
+          "no_valid_readings": "Keine gültigen Messwerte"
+        }
       }
     }
   },
   "options": {
     "step": {
       "init": {
+        "title": "Adaptive Home Intelligence konfigurieren",
+        "menu_options": {
+          "connection": "Engine-Adresse",
+          "energy_consent": "Geeignete Energiesensoren finden",
+          "energy_clear": "Energiebeobachtung deaktivieren"
+        }
+      },
+      "connection": {
         "title": "Engine-Adresse",
         "data": {
           "url": "HTTPS-Adresse der Engine"
         }
+      },
+      "energy_consent": {
+        "title": "Lokale Sensorsuche freigeben",
+        "description": "Mit deiner Freigabe prüft AHI Namen, Geräteklassen und Einheiten lokaler Sensoren und schlägt passende Leistungs- und Energiequellen vor. Die Suche verwendet keine Messwerte und sendet keine Haushaltsdaten an die Engine oder externe Dienste. Eine vorhandene Auswahl bleibt aktiv, bis du einen Ersatz bestätigst oder die Beobachtung deaktivierst.",
+        "data": {
+          "allow_scan": "Lokale Sensor-Metadaten prüfen lassen"
+        }
+      },
+      "energy_select": {
+        "title": "Geeignete Testsensoren auswählen",
+        "description": "{found} passende Sensoren gefunden; {shown} werden angezeigt (Grenze {limit}). Wähle höchstens {maximum}, für den Anfang möglichst einen Leistungssensor und einen Energiezähler. Nichts ist vorausgewählt. Geräteklasse und Einheit begründen die Eignung; ob ein Sensor das ganze Haus, eine Steckdose oder die PV-Anlage misst, kann AHI nicht zuverlässig erkennen. Überlappende Zähler nicht zusammenzählen. Falls keine Vorschläge erscheinen, Sensor-Metadaten prüfen und den Assistenten erneut öffnen.",
+        "data": {
+          "power_sensors": "Vorschläge für Leistung",
+          "energy_sensors": "Vorschläge für Energie"
+        },
+        "data_description": {
+          "power_sensors": "Geräteklasse Leistung mit passender Leistungseinheit: geeignet für aktuellen Bedarf oder Erzeugung. Name und Einheit kennzeichnen jeden Vorschlag.",
+          "energy_sensors": "Geräteklasse Energie mit passender Energieeinheit: geeignet für Energiewerte. Quelle und Zählerumfang selbst prüfen."
+        }
+      },
+      "energy_confirm": {
+        "title": "Lesende Beobachtung bestätigen",
+        "description": "{count} ausgewählt: {sources}. Nur diese Quellen werden lokal im Core beobachtet. AHI speichert ihre Entity-IDs, Geräteklassen und Einheiten in den HA-Optionen und prüft Verfügbarkeit sowie gültige Zahlenwerte. Der neue Status zeigt nur Anzahlen; Messwerte und Namen werden nicht in die Diagnose kopiert. Es gehen keine Haushaltsdaten an die Engine oder externe Dienste. Geräte und Automationen werden nicht verändert.",
+        "data": {
+          "allow_observation": "Genau diese Auswahl ausschließlich lesend beobachten lassen"
+        }
+      },
+      "energy_changed": {
+        "title": "Sensor-Metadaten haben sich geändert",
+        "description": "Mindestens ein gewählter Sensor fehlt oder hat Typ beziehungsweise Einheit geändert. Es wurde nichts gespeichert. Prüfe im nächsten Schritt die aktualisierten Vorschläge und bestätige erneut."
+      },
+      "energy_clear": {
+        "title": "Energiebeobachtung deaktivieren",
+        "description": "Die gespeicherte Energieauswahl entfernen. Nach dem Neuladen der Integration beobachtet Core diese Quellen nicht weiter. Die ursprünglichen HA-Sensoren bleiben unverändert.",
+        "data": {
+          "confirm_clear": "Energieauswahl entfernen und Beobachtung beenden"
+        }
       }
     },
     "error": {
-      "invalid_url": "Gib eine gültige HTTPS-Basisadresse ohne Zugangsdaten ein."
+      "invalid_url": "Gib eine gültige HTTPS-Basisadresse ohne Zugangsdaten ein.",
+      "permission_required": "Zum Fortfahren ist deine ausdrückliche Freigabe erforderlich.",
+      "invalid_selection": "Wähle ausschließlich vorgeschlagene Sensoren in der passenden Kategorie, ohne doppelte Einträge.",
+      "empty_selection": "Wähle mindestens einen Sensor oder nutze Energiebeobachtung deaktivieren.",
+      "too_many_sources": "Wähle höchstens 16 Sensoren.",
+      "no_candidates": "Keine unterstützten Leistungs- oder Energiesensoren gefunden."
     }
   }
 }

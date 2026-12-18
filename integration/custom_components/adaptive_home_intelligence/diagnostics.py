@@ -4,6 +4,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN
+from .energy import CONF_ENERGY_SOURCES, selection_status
 
 
 async def async_get_config_entry_diagnostics(
@@ -24,5 +25,9 @@ async def async_get_config_entry_diagnostics(
                 else None
             ),
         },
+        "energy_selection": selection_status(
+            getattr(entry, "options", {}).get(CONF_ENERGY_SOURCES, []),
+            hass.states.get,
+        ).as_dict(),
         "redacted": True,
     }

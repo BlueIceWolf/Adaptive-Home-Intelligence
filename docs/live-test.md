@@ -11,7 +11,7 @@ Bereits automatisiert geprüft: produktiver Core-Kopplungsclient und Engine-Serv
 - [ ] **Integration installieren:** Manuelles versioniertes ZIP nach `/config` entpacken oder den vorbereiteten HACS-Weg mit veröffentlichtem Prerelease verwenden; HA neu starten.
 - [ ] **Erkennung:** Entdeckte Engine wird angeboten; URL/ID übernommen. Manuelle HTTPS-Verbindung als Alternative testen. Keine doppelten Einträge bei erneuter Erkennung.
 - [ ] **Koppeln:** Frischen zufälligen Code im geschützten App-Feld setzen, Kopplung aktivieren/starten; Fingerprint aus vertrauenswürdigem Protokoll prüfen. Code im Core eingeben. Anschließend App-Kopplung deaktivieren und Code leeren.
-- [ ] **Status:** Sieben Sensoren und zwei Binärsensoren vorhanden; Versionen `0.1.0-alpha.2`, Protokoll `1.0`, verbunden/authentifiziert/kompatibel. Keine Zugangsdaten in Attributen oder Diagnoseexport.
+- [ ] **Status:** Acht Sensoren und zwei Binärsensoren vorhanden; Core `0.1.0-alpha.3`, Engine `0.1.0-alpha.2`, Protokoll `1.0`, verbunden/authentifiziert/kompatibel. Keine Zugangsdaten in Attributen oder Diagnoseexport.
 - [ ] **HA-Neustart:** Verbindung ohne neue Kopplung wiederhergestellt; private Kopplungsdatei bleibt vorhanden.
 - [ ] **Engine-Neustart:** ID, Zertifikat und Schlüssel bleiben erhalten; Wiederverbindung mit deaktivierter Kopplung.
 - [ ] **Ausfall:** Engine stoppen oder Netzwerk gezielt unterbrechen; Status wird nicht verfügbar. Wiederherstellen und automatische Verbindung kontrollieren. Bestehende Automationen müssen unberührt bleiben.
@@ -20,3 +20,13 @@ Bereits automatisiert geprüft: produktiver Core-Kopplungsclient und Engine-Serv
 - [ ] **Entfernen/erneut einrichten:** Integration bei laufender Engine entfernen, entfernten Widerruf prüfen, anschließend bewusst neu koppeln. Offline-Entfernen gesondert testen: unvollständiger Widerruf muss erkennbar bleiben und nach Wiederverbindung erledigt werden.
 - [ ] **Protokolle:** Keine permanenten Schlüssel, privaten TLS-Schlüssel, Administratorcodes oder Supervisor-Tokens. Nur bereinigte Nachweise teilen.
 - [ ] **Abschluss:** Ergebnisse/offene Fehler notieren. Erst nach realem erfolgreichen Lauf als HA-OS-Abnahme kennzeichnen; vor endgültiger Deinstallation beide Seiten sichern.
+
+## Guided sensor-selection acceptance (Core alpha.3)
+
+- [ ] Opening integration options performs no metadata scan; declining scan consent preserves the previous selection.
+- [ ] Approved search shows only power/energy device classes with supported units and explains suitability without guessing whole-home/PV scope. No sources are preselected.
+- [ ] Choose one power and one energy source; cancelling before final confirmation leaves options unchanged.
+- [ ] Confirm the exact sources. Energy selection status and counts reflect valid/unavailable readings; unrelated sensors are not observed.
+- [ ] A changed unit/type, missing source and invalid numeric state are distinguished. Re-review changed sources explicitly.
+- [ ] Change Engine address and restart/reload HA: approved scopes survive. No household readings/names appear in diagnostics.
+- [ ] Explicitly revoke the selection: status becomes disabled and source subscriptions stop. Original HA sensors remain unchanged.

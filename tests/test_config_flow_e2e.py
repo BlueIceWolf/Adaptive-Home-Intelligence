@@ -13,6 +13,7 @@ from custom_components.adaptive_home_intelligence.const import (
     CONF_INSTALLATION_ID,
     CONF_PAIRING_CODE,
     CONF_URL,
+    CORE_VERSION,
     DOMAIN,
 )
 from custom_components.adaptive_home_intelligence.credentials import get_pairing_client
@@ -85,7 +86,8 @@ async def test_core_config_flow_pairs_over_pinned_tls_and_reconnects(hass):
 
         try:
             result = await hass.config_entries.flow.async_init(
-                DOMAIN,
+                CORE_VERSION,
+    DOMAIN,
                 context={"source": config_entries.SOURCE_USER},
                 data={
                     CONF_URL: url,
@@ -107,13 +109,14 @@ async def test_core_config_flow_pairs_over_pinned_tls_and_reconnects(hass):
                 for state in hass.states.async_all()
                 if state.entity_id.startswith(("sensor.", "binary_sensor."))
             ]
-            assert len(states) == 9
+            assert len(states) == 10
             assert all(
                 state.state not in {"unknown", "unavailable"}
                 for state in states
                 if "last_connection_error" not in state.entity_id
             )
             assert any(state.state == "0.1.0-alpha.2" for state in states)
+            assert any(state.state == CORE_VERSION for state in states)
             assert any(state.state == "1.0" for state in states)
 
             await hass.async_add_executor_job(server.shutdown)
@@ -189,7 +192,8 @@ async def test_core_config_flow_rejects_wrong_certificate_fingerprint(hass):
         port = server.server_address[1]
         try:
             result = await hass.config_entries.flow.async_init(
-                DOMAIN,
+                CORE_VERSION,
+    DOMAIN,
                 context={"source": config_entries.SOURCE_USER},
                 data={
                     CONF_URL: f"https://127.0.0.1:{port}",
@@ -209,7 +213,8 @@ async def test_core_config_flow_rejects_wrong_certificate_fingerprint(hass):
 @pytest.mark.usefixtures("enable_custom_integrations")
 async def test_supervisor_discovery_requires_confirming_identity(hass):
     result = await hass.config_entries.flow.async_init(
-        DOMAIN,
+        CORE_VERSION,
+    DOMAIN,
         context={"source": "hassio"},
         data=SimpleNamespace(
             config={
@@ -231,7 +236,8 @@ async def test_supervisor_discovery_requires_confirming_identity(hass):
 @pytest.mark.usefixtures("enable_custom_integrations")
 async def test_zeroconf_discovery_requires_confirming_identity(hass):
     result = await hass.config_entries.flow.async_init(
-        DOMAIN,
+        CORE_VERSION,
+    DOMAIN,
         context={"source": "zeroconf"},
         data=SimpleNamespace(
             host="ahi-engine.local",

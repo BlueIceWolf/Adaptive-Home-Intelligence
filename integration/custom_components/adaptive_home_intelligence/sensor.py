@@ -1,10 +1,21 @@
+from collections.abc import Callable
+from datetime import datetime
+from typing import ClassVar
+
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.event import async_call_later, async_track_state_change_event
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import CORE_VERSION, DOMAIN
+from .energy import (
+    CONF_ENERGY_SOURCES,
+    EnergySelectionStatus,
+    load_sources,
+    selection_status,
+)
 
 
 async def async_setup_entry(
@@ -22,6 +33,7 @@ async def async_setup_entry(
             AHILastSuccessfulConnection(coordinator, entry),
             AHICompatibilityStatus(coordinator, entry),
             AHILastConnectionError(coordinator, entry),
+            AHIEnergySelectionStatus(entry),
         ]
     )
 
@@ -139,3 +151,71 @@ class AHILastConnectionError(CoordinatorEntity, SensorEntity):
     @property
     def native_value(self) -> str | None:
         return getattr(self.coordinator, "last_error_text", None)
+
+
+class AHIEnergySelectionStatus(SensorEntity):
+    _attr_has_entity_name = True
+    _attr_translation_key = "energy_selection"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options: ClassVar[list[str]] = [
+        "disabled",
+        "ready",
+        "partial",
+        "no_valid_readings",
+        "invalid_configuration",
+    ]
+    _attr_should_poll = False
+
+    def __init__(self, entry: ConfigEntry) -> None:
+        self._attr_unique_id = f"{entry.entry_id}-energy-selection"
+        self._sources = entry.options.get(CONF_ENERGY_SOURCES, [])
+        self._status = EnergySelectionStatus()
+        self._cancel_refresh: Callable[[], None] | None = None
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(self._cancel_pending_refresh)
+        try:
+            sources = load_sources(self._sources)
+        except ValueError:
+            sources = []
+        if sources:
+            self.async_on_remove(
+                async_track_state_change_event(
+                    self.hass,
+                    [source["entity_id"] for source in sources],
+                    self._async_source_changed,
+                )
+            )
+        self._async_refresh(None)
+
+    @callback
+    def _async_source_changed(self, event: Event) -> None:
+        if self._cancel_refresh is None:
+            self._cancel_refresh = async_call_later(self.hass, 1, self._async_refresh)
+
+    @callback
+    def _cancel_pending_refresh(self) -> None:
+        if self._cancel_refresh is not None:
+            self._cancel_refresh()
+            self._cancel_refresh = None
+
+    @callback
+    def _async_refresh(self, _now: datetime | None) -> None:
+        self._cancel_refresh = None
+        status = selection_status(self._sources, self.hass.states.get)
+        if status != self._status:
+            self._status = status
+            self.async_write_ha_state()
+
+    @property
+    def native_value(self) -> str:
+        return self._status.state
+
+    @property
+    def extra_state_attributes(self) -> dict[str, int]:
+        return {
+            key: value
+            for key, value in self._status.as_dict().items()
+            if key != "state"
+        }

@@ -76,20 +76,80 @@
       },
       "last_connection_error": {
         "name": "Last connection error"
+      },
+      "energy_selection": {
+        "name": "Energy sensor selection",
+        "state": {
+          "disabled": "Disabled",
+          "ready": "Ready",
+          "partial": "Partially available",
+          "invalid_configuration": "Invalid selection",
+          "no_valid_readings": "No valid readings"
+        }
       }
     }
   },
   "options": {
     "step": {
       "init": {
+        "title": "Adaptive Home Intelligence options",
+        "menu_options": {
+          "connection": "Engine address",
+          "energy_consent": "Find suitable energy sensors",
+          "energy_clear": "Disable energy observation"
+        }
+      },
+      "connection": {
         "title": "Engine address",
         "data": {
           "url": "Engine HTTPS URL"
         }
+      },
+      "energy_consent": {
+        "title": "Allow a local sensor search",
+        "description": "With your permission, AHI checks local sensor names, device classes and units to suggest suitable power and energy sources. This search does not use readings or send household data to Engine or external services. Your current selection stays active until you confirm a replacement or disable it.",
+        "data": {
+          "allow_scan": "Allow checking local sensor metadata"
+        }
+      },
+      "energy_select": {
+        "title": "Choose suitable test sensors",
+        "description": "Found {found} matching sensors; showing {shown} (limit {limit}). Choose at most {maximum}, ideally one power sensor and one energy meter. Nothing is preselected. Device class and unit explain suitability; AHI cannot reliably infer whether a source measures the whole home, a socket or PV production. Do not add overlapping meters together. If no candidates are found, check sensor metadata and reopen this assistant.",
+        "data": {
+          "power_sensors": "Power suggestions",
+          "energy_sensors": "Energy suggestions"
+        },
+        "data_description": {
+          "power_sensors": "Power device class with a supported power unit: suitable for current demand or generation. Names and units identify each suggestion.",
+          "energy_sensors": "Energy device class with a supported energy unit: suitable for energy readings. Check the source and meter scope yourself."
+        }
+      },
+      "energy_confirm": {
+        "title": "Confirm read-only observation",
+        "description": "Selected {count}: {sources}. Only these sources will be observed locally in Core. AHI stores their entity IDs, device classes and units in HA options and checks reading availability and numeric validity. The new status exposes counts only; no readings or names are copied into diagnostics. No household data is sent to Engine or external services, and no devices or automations are changed.",
+        "data": {
+          "allow_observation": "Allow read-only observation of exactly this selection"
+        }
+      },
+      "energy_changed": {
+        "title": "Sensor metadata changed",
+        "description": "At least one chosen sensor disappeared or changed its type or unit. Nothing was saved. Continue to review refreshed suggestions and confirm again."
+      },
+      "energy_clear": {
+        "title": "Disable energy observation",
+        "description": "Remove the saved energy selection. Core stops observing these sources after the integration reloads. The original HA sensors are unchanged.",
+        "data": {
+          "confirm_clear": "Remove my energy selection and stop observation"
+        }
       }
     },
     "error": {
-      "invalid_url": "Enter a valid HTTPS base URL without credentials."
+      "invalid_url": "Enter a valid HTTPS base URL without credentials.",
+      "permission_required": "Explicit permission is required to continue.",
+      "invalid_selection": "Choose only the suggested sensors in their matching category, without duplicates.",
+      "empty_selection": "Choose at least one sensor, or use Disable energy observation.",
+      "too_many_sources": "Choose no more than 16 sensors.",
+      "no_candidates": "No supported power or energy sensors were found."
     }
   }
 }

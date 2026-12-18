@@ -1,0 +1,151 @@
+import importlib
+import sys
+import types
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import pytest
+
+package = types.ModuleType("ahi_energy_tests")
+package.__path__ = [
+    str(
+        Path(__file__).parents[1]
+        / "integration/custom_components/adaptive_home_intelligence"
+    )
+]
+sys.modules[package.__name__] = package
+energy = importlib.import_module(package.__name__ + ".energy")
+
+
+class MetadataOnly:
+    def __init__(self, entity_id, device_class="power", unit="W"):
+        self.entity_id = entity_id
+        self.attributes = {
+            "device_class": device_class,
+            "unit_of_measurement": unit,
+            "friendly_name": "Test meter",
+            "private_attribute": "not exported",
+        }
+
+    @property
+    def state(self):
+        raise AssertionError(
+            "Reading used before authorization or after metadata change"
+        )
+
+
+def scope(entity_id="sensor.power", device_class="power", unit="W"):
+    return {"entity_id": entity_id, "device_class": device_class, "unit": unit}
+
+
+def reading(value="125.25", entity_id="sensor.power", device_class="power", unit="W"):
+    item = MetadataOnly(entity_id, device_class, unit)
+    return SimpleNamespace(entity_id=entity_id, attributes=item.attributes, state=value)
+
+
+def test_discovery_uses_metadata_without_readings_or_name_guessing():
+    candidates, total = energy.discover_candidates(
+        [
+            MetadataOnly("sensor.power"),
+            MetadataOnly("sensor.energy", "energy", "kWh"),
+            MetadataOnly("sensor.house_power", "temperature", "W"),
+            MetadataOnly("sensor.no_type", None, "W"),
+            MetadataOnly("binary_sensor.power"),
+            MetadataOnly("sensor.unsupported", "power", "kWh"),
+        ]
+    )
+    assert total == 2
+    assert {candidate.device_class for candidate in candidates} == {"power", "energy"}
+    assert all("private_attribute" not in candidate.scope() for candidate in candidates)
+
+
+def test_discovery_is_bounded_and_keeps_previously_approved_sources_visible():
+    candidates, total = energy.discover_candidates(
+        [MetadataOnly(f"sensor.power_{number:04d}") for number in range(250)],
+        ["sensor.power_0249"],
+    )
+    assert total == 250
+    assert len(candidates) == energy.MAX_CANDIDATES
+    assert candidates[0].entity_id == "sensor.power_0249"
+    assert len({candidate.entity_id for candidate in candidates}) == len(candidates)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        None,
+        "sensor.power",
+        [scope()] * 2,
+        [dict(scope(), extra="not allowed")],
+        [scope(unit="kWh")],
+        [scope(entity_id="light.power")],
+        [scope(entity_id="sensor.bad id")],
+        [scope(entity_id=f"sensor.power_{i}") for i in range(17)],
+    ],
+)
+def test_invalid_scopes_fail_closed_without_any_state_lookup(value):
+    lookup = Mock(side_effect=AssertionError("Unauthorized state lookup"))
+    assert energy.selection_status(value, lookup).state == "invalid_configuration"
+    lookup.assert_not_called()
+
+
+def test_empty_selection_does_not_read_sensors():
+    lookup = Mock()
+    assert energy.selection_status([], lookup).state == "disabled"
+    lookup.assert_not_called()
+
+
+def test_only_confirmed_sources_are_read_and_no_values_are_exported():
+    lookup = Mock(return_value=reading())
+    status = energy.selection_status([scope()], lookup)
+    lookup.assert_called_once_with("sensor.power")
+    assert status.state == "ready"
+    assert status.ready == status.selected == 1
+    assert set(status.as_dict()) == {
+        "state",
+        "selected",
+        "ready",
+        "missing",
+        "unavailable",
+        "changed",
+        "invalid",
+    }
+    assert "125.25" not in str(status.as_dict())
+    assert "sensor.power" not in str(status.as_dict())
+
+
+def test_metadata_change_is_detected_before_reading_the_value():
+    status = energy.selection_status(
+        [scope()], lambda _: MetadataOnly("sensor.power", unit="kW")
+    )
+    assert status.state == "no_valid_readings"
+    assert status.changed == 1
+
+
+@pytest.mark.parametrize("value", ["unknown", "unavailable"])
+def test_unknown_values_are_not_replaced_with_zero(value):
+    status = energy.selection_status([scope()], lambda _: reading(value))
+    assert status.unavailable == 1
+    assert status.ready == 0
+
+
+@pytest.mark.parametrize(
+    "value", ["NaN", "Infinity", "-Infinity", "not a number", "9" * 65]
+)
+def test_invalid_numeric_values_are_rejected(value):
+    status = energy.selection_status([scope()], lambda _: reading(value))
+    assert status.invalid == 1
+    assert status.ready == 0
+
+
+def test_partial_selection_distinguishes_missing_unavailable_and_invalid_sources():
+    sources = [scope(entity_id=f"sensor.meter_{i}") for i in range(4)]
+    states = {
+        "sensor.meter_0": reading("-25", "sensor.meter_0"),
+        "sensor.meter_1": reading("unknown", "sensor.meter_1"),
+        "sensor.meter_2": reading("NaN", "sensor.meter_2"),
+    }
+    status = energy.selection_status(sources, states.get)
+    assert status.state == "partial"
+    assert status.ready == status.unavailable == status.invalid == status.missing == 1
