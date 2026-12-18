@@ -14,6 +14,8 @@ from custom_components.adaptive_home_intelligence.diagnostics import (
     async_get_config_entry_diagnostics,
 )
 from custom_components.adaptive_home_intelligence.energy import CONF_ENERGY_SOURCES
+from custom_components.adaptive_home_intelligence.options_flow import AHIOptionsFlow
+from homeassistant.data_entry_flow import InvalidData
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -63,8 +65,23 @@ async def suggestions(hass, entry):
     )
 
 
+async def suggestions_with_handler(hass, entry):
+    handler = AHIOptionsFlow()
+    with patch(
+        "custom_components.adaptive_home_intelligence.config_flow.AHIConfigFlow.async_get_options_flow",
+        return_value=handler,
+    ):
+        result = await suggestions(hass, entry)
+    return result, handler
+
+
 async def test_scanning_requires_explicit_permission(hass, entry):
-    with patch.object(hass.states, "async_all", wraps=hass.states.async_all) as scan:
+    with patch.object(
+        type(hass.states),
+        "async_all",
+        autospec=True,
+        side_effect=type(hass.states).async_all,
+    ) as scan:
         result = await open_step(hass, entry, "energy_consent")
         scan.assert_not_called()
         result = await hass.config_entries.options.async_configure(
@@ -75,7 +92,7 @@ async def test_scanning_requires_explicit_permission(hass, entry):
         result = await hass.config_entries.options.async_configure(
             result["flow_id"], {"allow_scan": True}
         )
-        scan.assert_called_once_with("sensor")
+        scan.assert_called_once_with(hass.states, "sensor")
         assert result["step_id"] == "energy_select"
         assert result["errors"]["base"] == "no_candidates"
     assert CONF_ENERGY_SOURCES not in entry.options
@@ -124,10 +141,19 @@ async def test_selection_is_not_saved_before_final_confirmation(hass, entry):
 
 
 async def test_forged_and_oversized_selections_cannot_be_authorized(hass, entry):
-    result = await suggestions(hass, entry)
+    result, handler = await suggestions_with_handler(hass, entry)
+    for payload in [
+        {"power_sensors": ["sensor.not_suggested"]},
+        {"power_sensors": [ENERGY]},
+    ]:
+        with pytest.raises(InvalidData):
+            await hass.config_entries.options.async_configure(
+                result["flow_id"], payload
+            )
+        assert CONF_ENERGY_SOURCES not in entry.options
+        rejected = await handler.async_step_energy_select(payload)
+        assert rejected["errors"]["base"] == "invalid_selection"
     for payload, error in [
-        ({"power_sensors": ["sensor.not_suggested"]}, "invalid_selection"),
-        ({"power_sensors": [ENERGY]}, "invalid_selection"),
         ({"power_sensors": [POWER, POWER]}, "invalid_selection"),
         ({"power_sensors": [POWER] * 17}, "too_many_sources"),
         ({}, "empty_selection"),
@@ -225,27 +251,37 @@ async def test_selected_status_lifecycle_and_diagnostics(hass, entry):
 async def test_report_does_not_scan_or_read_unapproved_sources(hass, entry):
     hass.states.async_set(POWER, "123.456", ATTRIBUTES)
     with (
-        patch.object(hass.states, "async_all", wraps=hass.states.async_all) as scan,
-        patch.object(hass.states, "get", wraps=hass.states.get) as lookup,
+        patch.object(
+            type(hass.states),
+            "async_all",
+            autospec=True,
+            side_effect=type(hass.states).async_all,
+        ) as scan,
+        patch.object(
+            type(hass.states), "get", autospec=True, side_effect=type(hass.states).get
+        ) as lookup,
     ):
         result = await open_step(hass, entry, "energy_report")
         assert result["type"] == "menu"
         assert "123.456" not in result["description_placeholders"]["report"]
         assert POWER not in result["description_placeholders"]["report"]
-        assert not any(call.args == (POWER,) for call in lookup.call_args_list)
+        assert not any(call.args[1:] == (POWER,) for call in lookup.call_args_list)
         scan.assert_not_called()
 
 
 async def test_roles_are_explicit_and_saved_only_after_final_confirmation(hass, entry):
-    result = await suggestions(hass, entry)
+    result, handler = await suggestions_with_handler(hass, entry)
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"power_sensors": [POWER], "energy_sensors": [ENERGY]}
     )
     assert result["step_id"] == "energy_roles"
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"role": "inferred_from_name"}
-    )
-    assert result["errors"]["base"] == "invalid_role"
+    with pytest.raises(InvalidData):
+        await hass.config_entries.options.async_configure(
+            result["flow_id"], {"role": "inferred_from_name"}
+        )
+    rejected = await handler.async_step_energy_roles({"role": "inferred_from_name"})
+    assert rejected["errors"]["base"] == "invalid_role"
+    assert CONF_ENERGY_SOURCES not in entry.options
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"role": "pv_generation"}
     )
