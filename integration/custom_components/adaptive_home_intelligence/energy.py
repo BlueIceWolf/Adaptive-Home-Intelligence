@@ -1,12 +1,22 @@
 import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Protocol
 
 CONF_ENERGY_SOURCES = "energy_sources"
 MAX_SELECTED_SOURCES = 16
 MAX_CANDIDATES = 200
+ENERGY_ROLES = (
+    "unspecified",
+    "house_consumption",
+    "grid_import",
+    "grid_export",
+    "grid_exchange",
+    "pv_generation",
+    "individual_device",
+)
 UNITS = {
     "power": frozenset({"mW", "W", "kW", "MW", "GW", "TW"}),
     "energy": frozenset({"mWh", "Wh", "kWh", "MWh", "GWh", "TWh"}),
@@ -31,7 +41,7 @@ class EnergyCandidate:
 
     @property
     def label(self) -> str:
-        return f"{self.name} ({self.entity_id}) Ã‚Â· {self.unit}"
+        return f"{self.name} ({self.entity_id}) | {self.unit}"
 
     def scope(self) -> dict[str, str]:
         return {
@@ -84,10 +94,9 @@ def load_sources(value: object) -> list[dict[str, str]]:
     result = []
     seen = set()
     for source in value:
-        if not isinstance(source, dict) or set(source) != {
-            "entity_id",
-            "device_class",
-            "unit",
+        required = {"entity_id", "device_class", "unit"}
+        if not isinstance(source, dict) or not required <= source.keys() <= required | {
+            "role"
         }:
             raise ValueError("Invalid energy source")
         entity_id = source["entity_id"]
@@ -103,7 +112,13 @@ def load_sources(value: object) -> list[dict[str, str]]:
         if candidate is None:
             raise ValueError("Unsupported energy source")
         seen.add(entity_id)
-        result.append(candidate.scope())
+        item = candidate.scope()
+        if "role" in source:
+            role = source["role"]
+            if not isinstance(role, str) or role not in ENERGY_ROLES:
+                raise ValueError("Invalid energy source role")
+            item["role"] = role
+        result.append(item)
     return result
 
 
@@ -121,39 +136,103 @@ class EnergySelectionStatus:
         return asdict(self)
 
 
+@dataclass(frozen=True)
+class EnergySourceReport:
+    entity_id: str
+    role: str
+    unit: str
+    status: str
+    value: str | None = None
+    reported_unit: str | None = None
+    last_reported: str | None = None
+
+
+def source_matches(
+    candidate: EnergyCandidate | None, source: Mapping[str, str]
+) -> bool:
+    return candidate is not None and candidate.scope() == {
+        key: source[key] for key in ("entity_id", "device_class", "unit")
+    }
+
+
+def _last_reported(state: SensorReading) -> str | None:
+    reported = getattr(state, "last_reported", None)
+    if not isinstance(reported, datetime) or reported.utcoffset() is None:
+        return None
+    return reported.astimezone(UTC).isoformat()
+
+
+def inspect_sources(
+    sources: object, lookup: Callable[[str], SensorReading | None]
+) -> list[EnergySourceReport]:
+    approved = load_sources(sources)
+    reports = []
+    for source in approved:
+        details = {
+            "entity_id": source["entity_id"],
+            "role": source.get("role", "unspecified"),
+            "unit": source["unit"],
+        }
+        state = lookup(source["entity_id"])
+        if state is None:
+            reports.append(EnergySourceReport(**details, status="missing"))
+            continue
+        candidate = energy_candidate(state.entity_id, state.attributes)
+        if not source_matches(candidate, source):
+            unit = state.attributes.get("unit_of_measurement")
+            reported_unit = unit[:32] if isinstance(unit, str) else None
+            reports.append(
+                EnergySourceReport(
+                    **details,
+                    status="changed",
+                    reported_unit=reported_unit,
+                )
+            )
+            continue
+        reported = _last_reported(state)
+        value = state.state
+        if isinstance(value, str) and value in {"unknown", "unavailable"}:
+            reports.append(
+                EnergySourceReport(
+                    **details,
+                    status="unavailable",
+                    last_reported=reported,
+                )
+            )
+            continue
+        number = None
+        try:
+            if isinstance(value, str) and len(value) <= 64:
+                number = Decimal(value)
+                if not number.is_finite():
+                    number = None
+        except (InvalidOperation, ValueError):
+            number = None
+        reports.append(
+            EnergySourceReport(
+                **details,
+                status="ready" if number is not None else "invalid",
+                value=str(number) if number is not None else None,
+                reported_unit=candidate.unit,
+                last_reported=reported,
+            )
+        )
+    return reports
+
+
 def selection_status(
     sources: object, lookup: Callable[[str], SensorReading | None]
 ) -> EnergySelectionStatus:
     try:
-        approved = load_sources(sources)
+        reports = inspect_sources(sources, lookup)
     except ValueError:
         return EnergySelectionStatus(state="invalid_configuration")
-    if not approved:
+    if not reports:
         return EnergySelectionStatus()
     counts = dict.fromkeys(("ready", "missing", "unavailable", "changed", "invalid"), 0)
-    for source in approved:
-        state = lookup(source["entity_id"])
-        if state is None:
-            counts["missing"] += 1
-            continue
-        candidate = energy_candidate(state.entity_id, state.attributes)
-        if candidate is None or candidate.scope() != source:
-            counts["changed"] += 1
-            continue
-        value = state.state
-        if isinstance(value, str) and value in {"unknown", "unavailable"}:
-            counts["unavailable"] += 1
-            continue
-        try:
-            valid = (
-                isinstance(value, str)
-                and len(value) <= 64
-                and Decimal(value).is_finite()
-            )
-        except (InvalidOperation, ValueError):
-            valid = False
-        counts["ready" if valid else "invalid"] += 1
-    status = "ready" if counts["ready"] == len(approved) else "partial"
+    for report in reports:
+        counts[report.status] += 1
+    status = "ready" if counts["ready"] == len(reports) else "partial"
     if not counts["ready"]:
         status = "no_valid_readings"
-    return EnergySelectionStatus(state=status, selected=len(approved), **counts)
+    return EnergySelectionStatus(state=status, selected=len(reports), **counts)

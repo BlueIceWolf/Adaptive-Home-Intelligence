@@ -93,6 +93,12 @@ async def test_selection_is_not_saved_before_final_confirmation(hass, entry):
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"power_sensors": [POWER]}
     )
+    assert result["step_id"] == "energy_roles"
+    assert result["data_schema"]({}) == {"role": "unspecified"}
+    assert entry.options[CONF_ENERGY_SOURCES] == previous
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"role": "house_consumption"}
+    )
     assert result["step_id"] == "energy_confirm"
     assert entry.options[CONF_ENERGY_SOURCES] == previous
     result = await hass.config_entries.options.async_configure(
@@ -105,7 +111,12 @@ async def test_selection_is_not_saved_before_final_confirmation(hass, entry):
     )
     assert result["type"] == "create_entry"
     assert entry.options[CONF_ENERGY_SOURCES] == [
-        {"entity_id": POWER, "device_class": "power", "unit": "W"}
+        {
+            "entity_id": POWER,
+            "device_class": "power",
+            "unit": "W",
+            "role": "house_consumption",
+        }
     ]
     assert entry.options["unrelated_option"] == "keep"
     assert "Private meter name" not in json.dumps(dict(entry.options))
@@ -132,6 +143,9 @@ async def test_changed_metadata_requires_review_before_saving(hass, entry):
     result = await suggestions(hass, entry)
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"power_sensors": [POWER]}
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"role": "unspecified"}
     )
     hass.states.async_set(POWER, "0.1", dict(ATTRIBUTES, unit_of_measurement="kW"))
     result = await hass.config_entries.options.async_configure(
@@ -206,3 +220,110 @@ async def test_selected_status_lifecycle_and_diagnostics(hass, entry):
         await asyncio.sleep(1.05)
         assert hass.states.get(entity_id).state == "disabled"
         assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_report_does_not_scan_or_read_unapproved_sources(hass, entry):
+    hass.states.async_set(POWER, "123.456", ATTRIBUTES)
+    with (
+        patch.object(hass.states, "async_all", wraps=hass.states.async_all) as scan,
+        patch.object(hass.states, "get", wraps=hass.states.get) as lookup,
+    ):
+        result = await open_step(hass, entry, "energy_report")
+        assert result["type"] == "menu"
+        assert "123.456" not in result["description_placeholders"]["report"]
+        assert POWER not in result["description_placeholders"]["report"]
+        assert not any(call.args == (POWER,) for call in lookup.call_args_list)
+        scan.assert_not_called()
+
+
+async def test_roles_are_explicit_and_saved_only_after_final_confirmation(hass, entry):
+    result = await suggestions(hass, entry)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"power_sensors": [POWER], "energy_sensors": [ENERGY]}
+    )
+    assert result["step_id"] == "energy_roles"
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"role": "inferred_from_name"}
+    )
+    assert result["errors"]["base"] == "invalid_role"
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"role": "pv_generation"}
+    )
+    assert result["step_id"] == "energy_roles"
+    assert result["description_placeholders"]["current"] == "2"
+    assert CONF_ENERGY_SOURCES not in entry.options
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"role": "individual_device"}
+    )
+    assert result["step_id"] == "energy_confirm"
+    assert CONF_ENERGY_SOURCES not in entry.options
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"allow_observation": True}
+    )
+    assert result["type"] == "create_entry"
+    assert [source["role"] for source in entry.options[CONF_ENERGY_SOURCES]] == [
+        "pv_generation",
+        "individual_device",
+    ]
+
+
+async def test_report_shows_only_approved_snapshot_and_never_saves_values(hass, entry):
+    sources = [
+        {
+            "entity_id": POWER,
+            "device_class": "power",
+            "unit": "W",
+            "role": "house_consumption",
+        }
+    ]
+    hass.config_entries.async_update_entry(
+        entry, options={CONF_ENERGY_SOURCES: sources}
+    )
+    hass.states.async_set(POWER, "123.456", ATTRIBUTES)
+    hass.states.async_set("sensor.not_approved", "888.888", ATTRIBUTES)
+    result = await open_step(hass, entry, "energy_report")
+    report = result["description_placeholders"]["report"]
+    assert "123.456" in report
+    assert hass.states.get(POWER).last_reported.isoformat() in report
+    assert "888.888" not in report
+    assert "sensor.not_approved" not in report
+    assert "house_consumption" not in report  # Roles are translated for the UI.
+    hass.states.async_set(POWER, "invalid <private text>", ATTRIBUTES)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "energy_report"}
+    )
+    report = result["description_placeholders"]["report"]
+    assert "invalid <private text>" not in report
+    assert "123.456" not in report
+    assert "Invalid numeric reading" in report
+    assert entry.options[CONF_ENERGY_SOURCES] == sources
+    assert "123.456" not in json.dumps(dict(entry.options))
+    result = await open_step(hass, entry, "energy_clear")
+    await hass.config_entries.options.async_configure(
+        result["flow_id"], {"confirm_clear": True}
+    )
+    result = await open_step(hass, entry, "energy_report")
+    assert POWER not in result["description_placeholders"]["report"]
+
+
+async def test_report_roles_and_advice_are_translated_to_german(hass, entry):
+    hass.config.language = "de"
+    hass.config_entries.async_update_entry(
+        entry,
+        options={
+            CONF_ENERGY_SOURCES: [
+                {
+                    "entity_id": POWER,
+                    "device_class": "power",
+                    "unit": "W",
+                    "role": "pv_generation",
+                },
+            ]
+        },
+    )
+    hass.states.async_set(POWER, "10", ATTRIBUTES)
+    result = await open_step(hass, entry, "energy_report")
+    report = result["description_placeholders"]["report"]
+    assert "PV-Erzeugung" in report
+    assert "Nächster Schritt" in report
+    assert "pv_generation" not in report

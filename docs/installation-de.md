@@ -8,11 +8,15 @@ Diese experimentelle Alpha beobachtet ausschließlich Verbindung und Versions-/S
 
 Core 0.1.0-alpha.3 funktioniert mit der vorhandenen Engine 0.1.0-alpha.2. Für diese Funktion sind kein Engine-Update und keine neue Kopplung nötig. Core in HACS auf `v0.1.0-alpha.3` aktualisieren und HA neu starten. Vorher die HA-Konfiguration sichern.
 
-In den Optionen der AHI-Integration **Geeignete Energiesensoren finden** wählen und zunächst die lokale Metadatensuche freigeben. AHI schlägt Quellen anhand ihrer ausdrücklichen Geräteklasse und unterstützten Einheit vor. Messwerte werden dafür nicht verwendet; Hausverbrauch oder PV-Erzeugung werden nicht aus Namen erraten. Die Liste erklärt die beiden Kategorien, zeigt höchstens 200 Kandidaten und wählt nichts vor. Für den ersten Test möglichst einen Leistungssensor und einen Energiezähler wählen (höchstens 16 Quellen). Danach die genaue Auswahl gesondert bestätigen.
+In den Optionen der AHI-Integration **Geeignete Energiesensoren finden** wählen und zunächst die lokale Metadatensuche freigeben. AHI schlägt Quellen anhand ihrer ausdrücklichen Geräteklasse und unterstützten Einheit vor. Messwerte werden dafür nicht verwendet; Hausverbrauch oder PV-Erzeugung werden nicht aus Namen erraten. Die Liste erklärt die beiden Kategorien, zeigt höchstens 200 Kandidaten und wählt nichts vor. Für den ersten Test möglichst einen Leistungssensor und einen Energiezähler wählen (höchstens 16 Quellen). Danach pro Quelle ihre Bedeutung selbst wählen: Hausverbrauch, Netzbezug, Einspeisung, bidirektionaler Netzaustausch, PV-Erzeugung, Einzelgerät oder ausdrücklich unklar. AHI errät keine Rolle. Anschließend die genaue Auswahl einschließlich Rollen gesondert bestätigen.
 
 Die Entität **Energie-Sensorauswahl** zeigt Deaktiviert, Bereit, Teilweise verfügbar, Keine gültigen Messwerte oder Ungültige Auswahl. Ihre Attribute unterscheiden ausgewählte, gültige, fehlende, nicht verfügbare, geänderte und ungültige Quellen. Geänderte Geräteklassen oder Einheiten erfordern eine erneute Prüfung. Unbekannte Werte werden nicht zu null. Nur die bestätigten Messwerte werden lokal geprüft; keine Haushaltsdaten gehen an Engine oder externe Dienste. Diagnose und Statusattribute enthalten nur Anzahlen. Verbrauchsanalyse, Summierung überlappender Zähler, KI, eine eigene Messwerthistorie und Gerätesteuerung sind nicht Bestandteil dieser Funktion.
 
-Mit **Energiebeobachtung deaktivieren** und einer Bestätigung die Freigabe widerrufen. Die ursprünglichen HA-Sensoren werden nicht verändert. Jede neue Suche erfordert erneut eine Freigabe; eine vorhandene Auswahl bleibt bis zum bestätigten Ersatz oder Widerruf aktiv. Umbenannte oder entfernte Quellen erfordern eine Prüfung der Auswahl. Die HA-Konfigurationssicherung enthält die freigegebenen Entity-IDs, Geräteklassen und Einheiten.
+Mit **Energiebeobachtung deaktivieren** und einer Bestätigung die Freigabe widerrufen. Die ursprünglichen HA-Sensoren werden nicht verändert. Jede neue Suche erfordert erneut eine Freigabe; eine vorhandene Auswahl bleibt bis zum bestätigten Ersatz oder Widerruf aktiv. Umbenannte oder entfernte Quellen erfordern eine Prüfung der Auswahl. Die HA-Konfigurationssicherung enthält die freigegebenen Entity-IDs, Geräteklassen, Einheiten und bestätigten Rollen. Bereits vorhandene Auswahlen ohne Rolle bleiben gültig und gelten als nicht zugeordnet.
+
+Nach der Freigabe die Integrationsoptionen erneut öffnen und **Messwertvorschau und Prüfbericht** wählen. Nur gespeicherte Freigaben werden gelesen; eine noch nicht bestätigte Auswahl erscheint dort nicht. Der Bericht zeigt je Quelle den aktuellen Zahlenwert, die freigegebene Einheit, die bestätigte Bedeutung, die letzte HA-Meldung in UTC sowie Prüfergebnis und nächsten Schritt. Mit **Aktualisieren** einen neuen Schnappschuss anfordern. Bei geänderten Einheiten wird die Abweichung angezeigt, aber kein Messwert unter der alten Freigabe gelesen. Ungültige Rohtexte werden nicht in die Vorschau übernommen.
+
+Die letzte HA-Meldung ist nicht zwingend der Messzeitpunkt des Geräts: Manche Quellintegrationen melden unveränderte Werte nicht erneut. Ein alter Zeitstempel allein erzeugt deshalb keine Störungsmeldung. Die Prüfung beurteilt Verfügbarkeit, Metadaten und endliche Zahlenwerte, nicht die physikalische Messgenauigkeit. Werte werden einzeln angezeigt und nicht addiert. Vorschauwerte bleiben im flüchtigen Optionsdialog und werden nicht in Konfiguration, Statusattribute oder Diagnose geschrieben.
 
 Die praktische UI-Abnahme dieses neuen Ablaufs erfolgt noch durch den Projektinhaber. Alte Testergebnisse von alpha.2 bestätigen diese neue Funktion nicht.
 
@@ -23,7 +27,7 @@ Home Assistant Core ab 2026.10.4; für die App zusätzlich HA OS/Supervisor. Unt
 - App-Repository: `https://github.com/BlueIceWolf/Adaptive-Home-Intelligence`
 - Benutzerdefiniertes HACS-Repository: `https://github.com/BlueIceWolf/Adaptive-Home-Intelligence`, Kategorie **Integration**
 - Engine-Image: `ghcr.io/blueicewolf/ahi-engine:0.1.0-alpha.2`
-- Installationsdateien und SHA-256-Prüfsummen: [Release v0.1.0-alpha.2](https://github.com/BlueIceWolf/Adaptive-Home-Intelligence/releases/tag/v0.1.0-alpha.3)
+- Installationsdateien und SHA-256-Prüfsummen: [Release v0.1.0-alpha.3](https://github.com/BlueIceWolf/Adaptive-Home-Intelligence/releases/tag/v0.1.0-alpha.3)
 
 ## Update von 0.1.0-alpha.1
 

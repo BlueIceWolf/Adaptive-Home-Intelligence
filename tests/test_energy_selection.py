@@ -1,6 +1,7 @@
 import importlib
 import sys
 import types
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -149,3 +150,96 @@ def test_partial_selection_distinguishes_missing_unavailable_and_invalid_sources
     status = energy.selection_status(sources, states.get)
     assert status.state == "partial"
     assert status.ready == status.unavailable == status.invalid == status.missing == 1
+
+
+@pytest.mark.parametrize("role", list(energy.ENERGY_ROLES))
+def test_explicit_roles_are_preserved_without_changing_readings(role):
+    source = dict(scope(), role=role)
+    assert energy.load_sources([source]) == [source]
+    result = energy.inspect_sources([source], lambda _: reading("-12.5"))[0]
+    assert result.role == role
+    assert result.value == "-12.5"
+    assert result.status == "ready"
+
+
+@pytest.mark.parametrize("role", ["guessed", None, True, [], {}])
+def test_invalid_roles_fail_closed_before_reading_any_source(role):
+    lookup = Mock(side_effect=AssertionError("Unauthorized value lookup"))
+    status = energy.selection_status([dict(scope(), role=role)], lookup)
+    assert status.state == "invalid_configuration"
+    lookup.assert_not_called()
+
+
+def test_old_scopes_without_roles_remain_compatible():
+    assert energy.load_sources([scope()]) == [scope()]
+    report = energy.inspect_sources([scope()], lambda _: reading())[0]
+    assert report.role == "unspecified"
+
+
+def test_report_uses_last_reported_rather_than_last_changed():
+    state = reading()
+    state.last_reported = datetime(2026, 12, 18, 12, 30, tzinfo=UTC)
+    state.last_changed = state.last_reported - timedelta(days=2)
+    report = energy.inspect_sources([scope()], lambda _: state)[0]
+    assert report.last_reported == state.last_reported.isoformat()
+    assert state.last_changed.isoformat() != report.last_reported
+
+
+def test_report_does_not_invent_a_timestamp():
+    state = reading()
+    state.last_changed = datetime(2026, 12, 18, tzinfo=UTC)
+    assert energy.inspect_sources([scope()], lambda _: state)[0].last_reported is None
+    state.last_reported = datetime(2026, 12, 18)
+    assert energy.inspect_sources([scope()], lambda _: state)[0].last_reported is None
+
+
+def test_report_does_not_echo_invalid_readings_or_private_attributes():
+    source = dict(scope(), role="grid_exchange")
+    state = reading("<script>not a number</script>")
+    report = energy.inspect_sources([source], lambda _: state)[0]
+    assert report.status == "invalid"
+    assert report.value is None
+    assert "private_attribute" not in str(report)
+    assert "<script>" not in str(report)
+    assert "Test meter" not in str(report)
+    summary = energy.selection_status([source], lambda _: state).as_dict()
+    assert "role" not in summary
+    assert source["entity_id"] not in str(summary)
+
+
+def test_reading_format_is_numeric_and_no_total_is_calculated():
+    reports = energy.inspect_sources(
+        [scope(entity_id="sensor.one"), scope(entity_id="sensor.two")],
+        lambda entity_id: reading(
+            "1_2" if entity_id == "sensor.one" else "20", entity_id
+        ),
+    )
+    formatter = importlib.import_module(package.__name__ + ".energy_report")
+    text = formatter.format_energy_report(reports, lambda group, key: f"{group}:{key}")
+    assert "`12`" in text and "`20`" in text
+    assert "`32`" not in text
+    assert "energy_advice:assign_role" in text
+
+
+@pytest.mark.parametrize(
+    "status", ["ready", "missing", "unavailable", "changed", "invalid"]
+)
+def test_report_has_a_concrete_next_step_for_every_status(status):
+    formatter = importlib.import_module(package.__name__ + ".energy_report")
+    report = energy.EnergySourceReport("sensor.power", "pv_generation", "W", status)
+    text = formatter.format_energy_report([report], lambda group, key: f"{group}:{key}")
+    assert f"energy_advice:{status}" in text
+    assert "energy_report_field:next_step" in text
+
+
+def test_report_escapes_untrusted_metadata():
+    formatter = importlib.import_module(package.__name__ + ".energy_report")
+    report = energy.inspect_sources(
+        [scope()],
+        lambda _: MetadataOnly("sensor.power", unit="<img src=x>`\n"),
+    )[0]
+    text = formatter.format_energy_report([report], lambda group, key: f"{group}:{key}")
+    assert report.status == "changed"
+    assert "<img" not in text
+    assert "&lt;img" in text
+    assert "energy_advice:changed" in text

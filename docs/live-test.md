@@ -30,3 +30,9 @@ Bereits automatisiert geprüft: produktiver Core-Kopplungsclient und Engine-Serv
 - [ ] A changed unit/type, missing source and invalid numeric state are distinguished. Re-review changed sources explicitly.
 - [ ] Change Engine address and restart/reload HA: approved scopes survive. No household readings/names appear in diagnostics.
 - [ ] Explicitly revoke the selection: status becomes disabled and source subscriptions stop. Original HA sensors remain unchanged.
+
+- [ ] Assign meanings explicitly for each chosen source; arbitrary role names are rejected and unassigned stays available. Confirm the meanings together with the selection.
+- [ ] Before approving any sources, open the report: no readings or candidate scan occurs. After approval, only saved sources appear with current values, units and last HA report time.
+- [ ] Refresh after a source becomes unavailable, changes unit, disappears or reports invalid text: per-source advice is clear; invalid raw text and unapproved sources never appear.
+- [ ] Confirm that roles survive reload/address changes, old role-less selections remain usable, and previews do not add values to options/status attributes/diagnostics.
+- [ ] Revoke observation and refresh a previously open report: no formerly approved source is read or displayed.

@@ -96,7 +96,8 @@
         "menu_options": {
           "connection": "Engine address",
           "energy_consent": "Find suitable energy sensors",
-          "energy_clear": "Disable energy observation"
+          "energy_clear": "Disable energy observation",
+          "energy_report": "Reading preview and check report"
         }
       },
       "connection": {
@@ -126,7 +127,7 @@
       },
       "energy_confirm": {
         "title": "Confirm read-only observation",
-        "description": "Selected {count}: {sources}. Only these sources will be observed locally in Core. AHI stores their entity IDs, device classes and units in HA options and checks reading availability and numeric validity. The new status exposes counts only; no readings or names are copied into diagnostics. No household data is sent to Engine or external services, and no devices or automations are changed.",
+        "description": "Selected {count}: {sources}. Only these sources will be observed locally in Core. AHI stores their entity IDs, device classes and units in HA options and checks reading availability and numeric validity. The new status exposes counts only; no readings or names are copied into diagnostics. No household data is sent to Engine or external services, and no devices or automations are changed. The confirmed roles are saved as well. After saving, open the integration options to view the reading preview and check report.",
         "data": {
           "allow_observation": "Allow read-only observation of exactly this selection"
         }
@@ -141,6 +142,21 @@
         "data": {
           "confirm_clear": "Remove my energy selection and stop observation"
         }
+      },
+      "energy_roles": {
+        "title": "Confirm the source meaning",
+        "description": "Source {current} of {count}: {source}, unit {unit}. Choose the meaning yourself. No role is inferred from the name, sign or unit. Leave it unassigned if unsure. Roles do not change readings or devices.",
+        "data": {
+          "role": "Meaning"
+        }
+      },
+      "energy_report": {
+        "title": "Reading preview and check report",
+        "description": "Current local snapshot of the saved, approved sources only. Values are shown individually, never added together. The last HA report is not a guaranteed device measurement time; some integrations do not report unchanged values again. An old timestamp alone does not imply a fault. Preview values are not copied into options, status attributes or diagnostics.\n\n{report}",
+        "menu_options": {
+          "energy_report": "Refresh",
+          "init": "Back to options"
+        }
       }
     },
     "error": {
@@ -149,7 +165,54 @@
       "invalid_selection": "Choose only the suggested sensors in their matching category, without duplicates.",
       "empty_selection": "Choose at least one sensor, or use Disable energy observation.",
       "too_many_sources": "Choose no more than 16 sensors.",
-      "no_candidates": "No supported power or energy sensors were found."
+      "no_candidates": "No supported power or energy sensors were found.",
+      "invalid_role": "Choose one of the offered meanings, or explicitly leave the role unassigned."
+    }
+  },
+  "selector": {
+    "energy_role": {
+      "options": {
+        "unspecified": "Not assigned / unsure",
+        "house_consumption": "Household consumption",
+        "grid_import": "Grid import",
+        "grid_export": "Grid export",
+        "grid_exchange": "Bidirectional grid exchange",
+        "pv_generation": "PV generation",
+        "individual_device": "Individual device"
+      }
+    },
+    "energy_status": {
+      "options": {
+        "ready": "Valid numeric reading",
+        "missing": "Source missing",
+        "unavailable": "Source unavailable or unknown",
+        "changed": "Device class or unit changed",
+        "invalid": "Invalid numeric reading"
+      }
+    },
+    "energy_advice": {
+      "options": {
+        "ready": "Compare with the original sensor and verify the meter scope. A numeric reading alone does not prove physical accuracy.",
+        "assign_role": "Assign the source meaning in the selection assistant, or explicitly leave it unassigned.",
+        "missing": "Check whether the entity was removed or renamed, then review the selection.",
+        "unavailable": "Check the source integration and device connection, then refresh this report.",
+        "changed": "Check the reported type/unit and confirm a refreshed selection; no value is read with the old scope.",
+        "invalid": "Check the original sensor for a finite numeric value. Do not replace missing or invalid readings with zero."
+      }
+    },
+    "energy_report_field": {
+      "options": {
+        "role": "Meaning",
+        "value": "Current reading",
+        "unit": "Approved unit",
+        "reported_unit": "Currently reported unit",
+        "last_reported": "Last HA report (UTC)",
+        "status": "Check result",
+        "next_step": "Next step",
+        "not_available": "Not available",
+        "no_sources": "No sources are approved. Start the guided sensor selection to authorize individual sources.",
+        "invalid_selection": "The saved selection is invalid. Review it in the selection assistant or revoke it."
+      }
     }
   }
 }
