@@ -21,6 +21,7 @@ from .energy import (
     source_matches,
 )
 from .energy_report import format_energy_report
+from .insights import suggest_role
 from .url_validation import validate_https_url
 
 
@@ -185,6 +186,8 @@ class AHIOptionsFlow(config_entries.OptionsFlow):
                 self._role_index += 1
                 return await self.async_step_energy_roles()
         source = self._pending[self._role_index]
+        candidate = next(c for c in self._candidates if c.entity_id == source["entity_id"])
+        label = await self._async_energy_labels()
         return self.async_show_form(
             step_id="energy_roles",
             data_schema=vol.Schema(
@@ -204,6 +207,7 @@ class AHIOptionsFlow(config_entries.OptionsFlow):
             description_placeholders={
                 "source": source["entity_id"],
                 "unit": source["unit"],
+                "suggestion": label("energy_role", suggest_role(candidate)),
                 "current": str(self._role_index + 1),
                 "count": str(len(self._pending)),
             },

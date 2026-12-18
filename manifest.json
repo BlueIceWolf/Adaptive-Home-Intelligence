@@ -1,6 +1,7 @@
 {
   "domain": "adaptive_home_intelligence",
   "name": "Adaptive Home Intelligence",
+  "after_dependencies": ["frontend", "websocket_api"],
   "codeowners": [
     "@BlueIceWolf"
   ],
@@ -10,7 +11,7 @@
   "integration_type": "service",
   "iot_class": "local_polling",
   "requirements": [],
-  "version": "0.1.0-alpha.3",
+  "version": "0.1.0-alpha.4",
   "zeroconf": [
     "_ahi._tcp.local."
   ],

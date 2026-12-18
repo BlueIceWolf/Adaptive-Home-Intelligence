@@ -1,16 +1,22 @@
-# Install Adaptive Home Intelligence Core 0.1.0 Alpha 3
+# Install Adaptive Home Intelligence Core 0.1.0 Alpha 4
 
-[Deutsche Anleitung](installation-de.md) · [Experimental prerelease](https://github.com/BlueIceWolf/Adaptive-Home-Intelligence/releases/tag/v0.1.0-alpha.3) · [Live-test checklist](live-test.md)
+[Deutsche Anleitung](installation-de.md) · [Experimental prerelease](https://github.com/BlueIceWolf/Adaptive-Home-Intelligence/releases/tag/v0.1.0-alpha.4) · [Live-test checklist](live-test.md)
 
-This experimental alpha only observes its connection and version/status information. It does not control devices, modify automations, collect resident profiles, require a model or transmit household data to an external provider. Practical HA OS, HACS and hardware acceptance is performed by the owner; successful automated tests do not establish production readiness.
+This experimental alpha observes connection status and optionally approved energy sources. It does not control devices, modify automations, collect resident profiles, require a model or transmit household data to an external provider. Practical HA OS, HACS and hardware acceptance is performed by the owner; successful automated tests do not establish production readiness.
+
+## AHI Energy dashboard
+
+Restart HA after upgrading Core. As an administrator open **AHI Energy** in the sidebar. Alpha 3 selections are retained. Reselect all desired sources when replacing a selection. The dashboard refreshes every five seconds and suggests missing roles based on approved sources only. It flags outages, unexpected signs and possible overlaps. A jump means absolute power exceeds five times the median of the previous six displayed samples by a rise of at least 1 kW over that median. A normal load change can trigger this. Samples stay in the visible panel.
+
+**Allow and compare** requests one local Recorder lookup for that meter only. It compares changes in HA statistical sums on the last two completed local days, requiring all five-minute intervals and the preceding baseline. Missing history or unavailable Recorder yields no comparison. Import and generation are separate from home consumption. Hide clears the result. Revocation takes effect on the next refresh. AHI stores no history. HA OS acceptance is pending.
 
 ## Guided energy sensor selection
 
-Core 0.1.0-alpha.3 works with the existing Engine 0.1.0-alpha.2; no Engine update or new pairing is needed for this feature. Update Core in HACS to `v0.1.0-alpha.3` and restart HA. Back up your HA configuration before updating.
+Core 0.1.0-alpha.4 works with the existing Engine 0.1.0-alpha.2; no Engine update or new pairing is needed for this feature. Update Core in HACS to `v0.1.0-alpha.4` and restart HA. Back up your HA configuration before updating.
 
-Open the AHI integration options and choose **Find suitable energy sensors**. First allow the local metadata search. AHI proposes sensors by explicit power/energy device class and supported unit; it does not read their values for discovery or infer whole-home/PV meaning from names. The proposal list explains both categories, shows up to 200 candidates and preselects none. For the first test choose one power sensor and, if available, one energy meter (maximum 16 sources). For each source, explicitly choose household consumption, grid import/export/exchange, PV generation, individual device, or unassigned. AHI does not guess roles. Confirm the exact selection and meanings in a separate step.
+Open the AHI integration options and choose **Find suitable energy sensors**. First allow the local metadata search. AHI proposes sensors by explicit power/energy device class and supported unit; it does not read their values for discovery or assign roles automatically. The proposal list explains both categories, shows up to 200 candidates and preselects none. For the first test choose one power sensor and, if available, one energy meter (maximum 16 sources). For each source, explicitly choose household consumption, grid import/export/exchange, PV generation, individual device, or unassigned. Names can suggest a role for manual review. Confirm the exact selection and meanings in a separate step.
 
-The **Energy sensor selection** entity shows Disabled, Ready, Partially available, No valid readings or Invalid selection. Its attributes distinguish selected, ready, missing, unavailable, changed and invalid sources. Changes to a selected type or unit require review; unknown values are never treated as zero. Only selected readings are checked locally. No household values go to Engine or external services, and diagnostics/status attributes contain counts only. There is no consumption analysis, summing overlapping meters, AI, household history database or device control in this feature.
+The **Energy sensor selection** entity shows Disabled, Ready, Partially available, No valid readings or Invalid selection. Its attributes distinguish selected, ready, missing, unavailable, changed and invalid sources. Changes to a selected type or unit require review; unknown values are never treated as zero. Only selected readings are checked locally. No household values go to Engine or external services, and diagnostics/status attributes contain counts only. There is no summing overlapping meters, AI, household history database or device control in this feature.
 
 Choose **Disable energy observation** and confirm to revoke the selection. The original HA sensors are not modified. Reopening the search requires fresh metadata-scan consent; an existing selection stays active until replacement or revocation. A renamed or removed source requires reviewing the selection. The HA configuration backup includes approved source IDs, device classes, units and confirmed roles. Existing selections without roles stay valid and are treated as unassigned.
 
@@ -26,28 +32,28 @@ Practical UI acceptance of this new flow is still pending with the owner. The ol
 - AMD64 or ARM64/AArch64. The App and standalone container use the same multiarch image: `ghcr.io/blueicewolf/ahi-engine:0.1.0-alpha.2`.
 - App repository: `https://github.com/BlueIceWolf/Adaptive-Home-Intelligence`.
 - HACS custom repository: `https://github.com/BlueIceWolf/Adaptive-Home-Intelligence`, category Integration. HACS is optional; the manual ZIP is an alternative.
-- Use only matching release assets and their SHA-256 files from [v0.1.0-alpha.3](https://github.com/BlueIceWolf/Adaptive-Home-Intelligence/releases/tag/v0.1.0-alpha.3). Back up HA and keep the first test separate from critical home functions.
+- Use only matching release assets and their SHA-256 files from [v0.1.0-alpha.4](https://github.com/BlueIceWolf/Adaptive-Home-Intelligence/releases/tag/v0.1.0-alpha.4). Back up HA and keep the first test separate from critical home functions.
 
 ## Update from 0.1.0-alpha.1
 
-Refresh App updates, update **AHI Engine to 0.1.0-alpha.2**, and start it. This fixes startup with private Supervisor options. Retain the App data; uninstalling is not required. If Core is already installed, update it to `v0.1.0-alpha.3` in HACS and restart HA. Protocol remains 1.0; identity and pairing are preserved. Check connection status afterwards.
+Refresh App updates, update **AHI Engine to 0.1.0-alpha.2**, and start it. This fixes startup with private Supervisor options. Retain the App data; uninstalling is not required. If Core is already installed, update it to `v0.1.0-alpha.4` in HACS and restart HA. Protocol remains 1.0; identity and pairing are preserved. Check connection status afterwards.
 
 ## First setup
 
 1. [Add the App repository](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FBlueIceWolf%2FAdaptive-Home-Intelligence), or open Settings > Apps > Install app > Repositories and enter the repository URL above. Keep this URL stable; do not switch to a branch URL during an installation.
 2. Install **AHI Engine**, enable Start on boot, and start it. Leave host networking, privileged mode and Home Assistant API access disabled. Check that the App starts successfully.
-3. [Open the HACS repository](https://my.home-assistant.io/redirect/hacs_repository/?owner=BlueIceWolf&repository=Adaptive-Home-Intelligence&category=integration), or add the URL as a custom Integration repository in HACS. Show prereleases and choose `v0.1.0-alpha.3`. HACS installs `adaptive_home_intelligence-hacs.zip`. On newer HA versions the corresponding page may be labelled Marketplace.
+3. [Open the HACS repository](https://my.home-assistant.io/redirect/hacs_repository/?owner=BlueIceWolf&repository=Adaptive-Home-Intelligence&category=integration), or add the URL as a custom Integration repository in HACS. Show prereleases and choose `v0.1.0-alpha.4`. HACS installs `adaptive_home_intelligence-hacs.zip`. On newer HA versions the corresponding page may be labelled Marketplace.
 4. Restart Home Assistant when installation is complete.
 5. [Add the integration](https://my.home-assistant.io/redirect/config_flow_start/?domain=adaptive_home_intelligence), or accept the discovered **Adaptive Home Intelligence** Engine in Settings > Devices & services. If discovery is absent, use manual HTTPS setup with the reachable App hostname/standalone address; do not guess an installation-specific hostname.
 6. In the Engine App configuration, set a fresh random `pairing_code` in the protected field (preferably 32 ASCII characters), enable `pairing_enabled`, and restart Engine. The authorization window lasts five minutes. Copy the public SHA-256 certificate fingerprint from its trusted App log, verify it in the Core flow, and enter the administrator code you configured. Core generates and stores the permanent 256-bit key automatically; never copy that key yourself.
 7. After successful pairing, disable `pairing_enabled` and clear `pairing_code` in App configuration. Subsequent restarts use the persisted credential. Administrator codes and private keys are never printed in system logs.
-8. Check eight sensors and two binary sensors: Core `0.1.0-alpha.3`, Engine `0.1.0-alpha.2`, protocol `1.0`, connected/compatible and reachable/authenticated. The last-error value may be empty. Follow the [live checklist](live-test.md) for HA/Engine restart, outage, diagnostics and removal tests.
+8. Check eight sensors and two binary sensors: Core `0.1.0-alpha.4`, Engine `0.1.0-alpha.2`, protocol `1.0`, connected/compatible and reachable/authenticated. The last-error value may be empty. Follow the [live checklist](live-test.md) for HA/Engine restart, outage, diagnostics and removal tests.
 
 These My Home Assistant links use the official redirect service and ask for your own HA address. They do not provide remote access to your installation. If a link is unavailable on your HA version, use the equivalent UI steps above.
 
 ## Manual Core installation
 
-Download [`adaptive_home_intelligence-0.1.0-alpha.3.zip`](https://github.com/BlueIceWolf/Adaptive-Home-Intelligence/releases/download/v0.1.0-alpha.3/adaptive_home_intelligence-0.1.0-alpha.3.zip) and its `.sha256` file. Verify with `sha256sum --check FILE.sha256` on Linux or `Get-FileHash FILE.zip -Algorithm SHA256` on Windows. Extract into `/config`, preserving `custom_components/adaptive_home_intelligence/`, and restart HA. The resulting manifest must be `/config/custom_components/adaptive_home_intelligence/manifest.json`.
+Download [`adaptive_home_intelligence-0.1.0-alpha.4.zip`](https://github.com/BlueIceWolf/Adaptive-Home-Intelligence/releases/download/v0.1.0-alpha.4/adaptive_home_intelligence-0.1.0-alpha.4.zip) and its `.sha256` file. Verify with `sha256sum --check FILE.sha256` on Linux or `Get-FileHash FILE.zip -Algorithm SHA256` on Windows. Extract into `/config`, preserving `custom_components/adaptive_home_intelligence/`, and restart HA. The resulting manifest must be `/config/custom_components/adaptive_home_intelligence/manifest.json`.
 
 Do not manually extract the flat HACS archive into `/config`: HACS extracts that separate asset into the integration domain directory. The root repository manifest is HACS metadata checked against the canonical source under `integration/`; it is not a second implementation.
 

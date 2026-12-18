@@ -44,3 +44,7 @@ At the initial audit, `main` was `03cba5e9f4d39f9d952c01cb16ab3e21ca5a0b22` and 
 After separate explicit approval, a maintainer can copy only `.github/workflows/ci.yml` and `.github/workflows/build.yml` onto `main` in a focused commit. Review that exact diff before updating `main`; do not merge the development branch to enable the buttons. When dispatching later, select `foundation/manual-verification` as the workflow branch, because `main` does not yet contain the implementation or test scripts. Recheck the selected commit before running. The WSL2 route above needs no default-branch change.
 
 The build defaults remain `publish_container: false` and `arm64: false`. Publication explicitly requires and tests both architectures. Saved images, their archive checksums, and tested image IDs are transferred to the publish job; checksums, IDs and platforms are checked before login/push. The publish job contains no image rebuild. This workflow has been reviewed and parsed, not executed or publication-tested.
+
+### Energy panel
+
+Run `node --test tests/energy-panel.test.mjs` with Node.js 22 or newer alongside the Python checks. These tests exercise panel logic with a small DOM substitute. Check real rendering, administrator visibility and Recorder totals on HA OS using the live checklist.

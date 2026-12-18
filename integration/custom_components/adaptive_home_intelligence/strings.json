@@ -127,7 +127,7 @@
       },
       "energy_confirm": {
         "title": "Confirm read-only observation",
-        "description": "Selected {count}: {sources}. Only these sources will be observed locally in Core. AHI stores their entity IDs, device classes and units in HA options and checks reading availability and numeric validity. The new status exposes counts only; no readings or names are copied into diagnostics. No household data is sent to Engine or external services, and no devices or automations are changed. The confirmed roles are saved as well. After saving, open the integration options to view the reading preview and check report.",
+        "description": "Selected {count}: {sources}. Only these sources will be observed locally in Core. AHI stores their entity IDs, device classes and units in HA options and checks reading availability and numeric validity. The new status exposes counts only; no readings or names are copied into diagnostics. No household data is sent to Engine or external services, and no devices or automations are changed. The confirmed roles are saved as well. After saving, open the integration options to view the reading preview and check report.Administrators can see the AHI Energy live dashboard. Daily comparisons require separate consent.",
         "data": {
           "allow_observation": "Allow read-only observation of exactly this selection"
         }
@@ -145,7 +145,7 @@
       },
       "energy_roles": {
         "title": "Confirm the source meaning",
-        "description": "Source {current} of {count}: {source}, unit {unit}. Choose the meaning yourself. No role is inferred from the name, sign or unit. Leave it unassigned if unsure. Roles do not change readings or devices.",
+        "description": "Source {current} of {count} · {source} ({unit})\n\n**Name-based suggestion** · {suggestion}\n\nCheck meter coverage and sign. Leave unassigned if unsure. No automatic assignment.",
         "data": {
           "role": "Meaning"
         }

@@ -127,7 +127,7 @@
       },
       "energy_confirm": {
         "title": "Lesende Beobachtung bestätigen",
-        "description": "{count} ausgewählt: {sources}. Nur diese Quellen werden lokal im Core beobachtet. AHI speichert ihre Entity-IDs, Geräteklassen und Einheiten in den HA-Optionen und prüft Verfügbarkeit sowie gültige Zahlenwerte. Der neue Status zeigt nur Anzahlen; Messwerte und Namen werden nicht in die Diagnose kopiert. Es gehen keine Haushaltsdaten an die Engine oder externe Dienste. Geräte und Automationen werden nicht verändert. Die bestätigten Rollen werden ebenfalls gespeichert. Die Messwertvorschau mit Prüfbericht ist nach dem Speichern über die Integrationsoptionen erreichbar.",
+        "description": "{count} ausgewählt: {sources}. Nur diese Quellen werden lokal im Core beobachtet. AHI speichert ihre Entity-IDs, Geräteklassen und Einheiten in den HA-Optionen und prüft Verfügbarkeit sowie gültige Zahlenwerte. Der neue Status zeigt nur Anzahlen; Messwerte und Namen werden nicht in die Diagnose kopiert. Es gehen keine Haushaltsdaten an die Engine oder externe Dienste. Geräte und Automationen werden nicht verändert. Die bestätigten Rollen werden ebenfalls gespeichert. Die Messwertvorschau mit Prüfbericht ist nach dem Speichern über die Integrationsoptionen erreichbar. Das Live-Dashboard „AHI Energy“ ist für Administratoren sichtbar. Tagesvergleiche benötigen eine separate Freigabe.",
         "data": {
           "allow_observation": "Genau diese Auswahl ausschließlich lesend beobachten lassen"
         }
@@ -145,7 +145,7 @@
       },
       "energy_roles": {
         "title": "Bedeutung der Quelle bestätigen",
-        "description": "Quelle {current} von {count}: {source}, Einheit {unit}. Die Bedeutung selbst wählen. Aus Sensorname, Vorzeichen oder Einheit wird keine Zuordnung erraten. Falls unklar, nicht zugeordnet lassen. Die Rolle ändert weder Messwerte noch Geräte.",
+        "description": "Quelle {current} von {count} · {source} ({unit})\n\n**Vorschlag anhand des Namens** · {suggestion}\n\nBitte Messbereich und Vorzeichen selbst prüfen. Bei Unsicherheit die Rolle offenlassen. Keine automatische Übernahme.",
         "data": {
           "role": "Bedeutung"
         }
