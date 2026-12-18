@@ -8,7 +8,13 @@ from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
 from .const import CONF_ACCESS_KEY, CONF_ENGINE_ID, DOMAIN
 from .coordinator import AHIDataUpdateCoordinator
 from .credentials import async_import_legacy, get_pairing_client
+from .dashboard import async_setup_dashboard, async_show_dashboard, hide_dashboard
 from .pairing import PairingError
+
+
+async def async_setup(hass: HomeAssistant, config: dict) -> bool:
+    await async_setup_dashboard(hass)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -26,6 +32,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await hass.config_entries.async_forward_entry_setups(
         entry, ["binary_sensor", "sensor"]
     )
+    await async_show_dashboard(hass)
     entry.async_on_unload(entry.add_update_listener(async_reload_entry))
     return True
 
@@ -52,6 +59,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
     if unload_ok:
         hass.data[DOMAIN].pop(entry.entry_id)
+        hide_dashboard(hass)
     return unload_ok
 
 

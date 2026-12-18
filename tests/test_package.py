@@ -16,6 +16,7 @@ class PackageTests(unittest.TestCase):
             for name in (
                 "manifest.json",
                 "strings.json",
+                "energy-panel.js",
                 "translations/en.json",
                 "translations/de.json",
             ):
@@ -37,6 +38,7 @@ class PackageTests(unittest.TestCase):
                 {
                     "manifest.json",
                     "strings.json",
+                    "energy-panel.js",
                     "translations/en.json",
                     "translations/de.json",
                 },
@@ -93,6 +95,8 @@ class PackageTests(unittest.TestCase):
                         "diagnostics.py",
                         "energy.py",
                         "energy_report.py",
+                        "insights.py",
+                        "dashboard.py",
                         "credentials.py",
                         "pairing.py",
                         "options_flow.py",
@@ -101,6 +105,7 @@ class PackageTests(unittest.TestCase):
                         "url_validation.py",
                         "manifest.json",
                         "strings.json",
+                        "energy-panel.js",
                         "translations/en.json",
                         "translations/de.json",
                     )

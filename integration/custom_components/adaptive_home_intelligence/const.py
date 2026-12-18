@@ -1,5 +1,5 @@
 DOMAIN = "adaptive_home_intelligence"
-CORE_VERSION = "0.1.0-alpha.3"
+CORE_VERSION = "0.1.0-alpha.4"
 PROTOCOL_VERSION = "1.0"
 
 CONF_URL = "url"

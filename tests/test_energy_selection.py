@@ -243,3 +243,67 @@ def test_report_escapes_untrusted_metadata():
     assert "<img" not in text
     assert "&lt;img" in text
     assert "energy_advice:changed" in text
+
+
+insights = importlib.import_module(package.__name__ + ".insights")
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("grid_power", "grid_exchange"),
+        ("netzbezug", "grid_import"),
+        ("pv_power", "pv_generation"),
+        ("hausverbrauch", "house_consumption"),
+        ("netz_einspeisung", "grid_export"),
+        ("plug", "individual_device"),
+        ("grid_import_export", "unspecified"),
+        ("pv_grid", "unspecified"),
+        ("solar_forecast", "unspecified"),
+        ("battery_power", "unspecified"),
+        ("other", "unspecified"),
+    ],
+)
+def test_role_hints_use_only_unambiguous_metadata(name, expected):
+    candidate = energy.discover_candidates([MetadataOnly("sensor." + name)])[0][0]
+    assert insights.suggest_role(candidate) == expected
+
+
+def test_overlap_is_dimension_aware_and_signed_exchange_is_normal():
+    grid = energy.EnergySourceReport("sensor.net", "grid_exchange", "W", "ready", "-10")
+    buy = energy.EnergySourceReport("sensor.buy", "grid_import", "kW", "ready", "-10")
+    total = energy.EnergySourceReport(
+        "sensor.total", "grid_import", "kWh", "ready", "100"
+    )
+    items = [grid, buy, total]
+    assert insights.warnings(grid, items) == ["overlap"]
+    assert insights.warnings(buy, items) == ["negative", "overlap"]
+    assert insights.warnings(total, items) == []
+    assert insights.recommendations(items) == ["house", "pv"]
+    assert set(insights.recommendations([])) == {"grid", "house", "meter", "pv"}
+
+
+@pytest.mark.parametrize("hours", [23, 24, 25])
+def test_complete_local_days_and_gaps(hours):
+    bounds = (0, 86400, 86400 + hours * 3600)
+    rows = [{"end": i, "sum": i / 3600 + 500} for i in range(0, bounds[2] + 1, 300)]
+    assert insights.compare_days(rows, bounds) == {
+        "before": 24,
+        "yesterday": hours,
+        "difference": hours - 24,
+    }
+    assert insights.compare_days(rows[1:], bounds) is None
+    assert insights.compare_days(rows[:-1], bounds) is None
+    assert insights.compare_days(rows + [rows[0]], bounds) is None
+    rows[2]["sum"] = float("nan")
+    assert insights.compare_days(rows, bounds) is None
+    del rows[2]
+    assert insights.compare_days(rows, bounds) is None
+
+
+def test_boundaries_follow_local_midnight_with_fractional_offset():
+    from datetime import timezone
+
+    now = datetime(2026, 1, 1, 14, 30, tzinfo=timezone(timedelta(hours=5, minutes=30)))
+    last = int(datetime(2025, 12, 31, 18, 30, tzinfo=UTC).timestamp())
+    assert insights.boundaries(now) == (last - 172800, last - 86400, last)

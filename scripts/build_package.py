@@ -13,7 +13,7 @@ SOURCE = ROOT / "integration/custom_components/adaptive_home_intelligence"
 
 def integration_files(source: Path) -> list[Path]:
     files = list(source.glob("*.py"))
-    files.extend(source / name for name in ("manifest.json", "strings.json"))
+    files.extend(source / name for name in ("manifest.json", "strings.json", "energy-panel.js"))
     files.extend(
         source / "translations" / f"{language}.json" for language in ("de", "en")
     )

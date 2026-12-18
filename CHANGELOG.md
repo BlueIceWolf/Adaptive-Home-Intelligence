@@ -1,5 +1,10 @@
 # Changelog
 
+## Core 0.1.0-alpha.4
+
+- Suggest roles for manual confirmation and flag missing coverage, outages, unusual power changes and potential double counting in the admin-only AHI Energy panel.
+- Compare two complete local days of Home Assistant statistics on explicit request per approved meter. No additional history storage, Engine change or new pairing.
+
 ## Unreleased
 
 - Establish project architecture, development rules, security and privacy requirements.

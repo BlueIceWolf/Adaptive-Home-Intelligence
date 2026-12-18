@@ -363,3 +363,143 @@ async def test_report_roles_and_advice_are_translated_to_german(hass, entry):
     assert "PV-Erzeugung" in report
     assert "Nächster Schritt" in report
     assert "pv_generation" not in report
+
+
+async def test_dashboard_scopes_and_admin(hass, entry):
+    from unittest.mock import Mock
+
+    from custom_components.adaptive_home_intelligence import dashboard
+    from homeassistant.exceptions import Unauthorized
+
+    hass.data[DOMAIN] = {entry.entry_id: object()}
+    hass.states.async_set(POWER, "42", ATTRIBUTES)
+    connection = Mock()
+    connection.user.is_admin = False
+    with pytest.raises(Unauthorized):
+        dashboard.snapshot(hass, connection, {"id": 1})
+    with pytest.raises(Unauthorized):
+        dashboard.compare(hass, connection, {"id": 2})
+    connection.user.is_admin = True
+
+    def sources():
+        dashboard.snapshot(hass, connection, {"id": 3})
+        return connection.send_result.call_args.args[1][0]["sources"]
+
+    assert sources() == []
+    hass.config_entries.async_update_entry(
+        entry,
+        options={
+            CONF_ENERGY_SOURCES: [
+                {"entity_id": POWER, "device_class": "power", "unit": "W"}
+            ]
+        },
+    )
+    assert sources()[0]["value"] == "42"
+    assert "Private meter" not in json.dumps(sources())
+    hass.states.async_set(POWER, "43", {**ATTRIBUTES, "unit_of_measurement": "kW"})
+    assert sources()[0]["value"] is None
+    hass.config_entries.async_update_entry(entry, options={})
+    assert sources() == []
+    hass.data[DOMAIN].clear()
+    dashboard.snapshot(hass, connection, {"id": 4})
+    connection.send_result.assert_called_with(4, [])
+
+
+async def test_daily_permission_and_revocation(hass, entry):
+    from inspect import unwrap
+    from unittest.mock import Mock
+
+    from custom_components.adaptive_home_intelligence import dashboard
+
+    hass.data[DOMAIN] = {entry.entry_id: object()}
+    hass.states.async_set(
+        ENERGY, "120", {"device_class": "energy", "unit_of_measurement": "kWh"}
+    )
+    hass.config_entries.async_update_entry(
+        entry,
+        options={
+            CONF_ENERGY_SOURCES: [
+                {"entity_id": ENERGY, "unit": "kWh", "device_class": "energy"}
+            ]
+        },
+    )
+    connection = Mock()
+    message = {
+        "id": 1,
+        "entry": entry.entry_id,
+        "source": ENERGY,
+        "unit": "kWh",
+        "allow_history": True,
+    }
+
+    async def revoke(*args):
+        hass.config_entries.async_update_entry(entry, options={})
+        return {"yesterday": 100}
+
+    handler = unwrap(dashboard.compare)
+    proxy = Mock(data=hass.data, config_entries=hass.config_entries, states=hass.states)
+    proxy.config.components = {"recorder"}
+    with patch.object(dashboard, "daily_statistics", side_effect=revoke) as query:
+        for invalid in [
+            {"source": POWER},
+            {"source": "sensor.other"},
+            {"unit": "Wh"},
+            {"allow_history": False},
+        ]:
+            await handler(proxy, connection, {**message, **invalid})
+            connection.send_result.assert_called_with(1, None)
+        query.assert_not_awaited()
+        await handler(proxy, connection, message)
+        query.assert_awaited_once()
+        connection.send_result.assert_called_with(1, None)
+        assert dashboard.BUSY not in hass.data
+
+
+async def test_panel_registration_and_last_unload(hass):
+    from custom_components.adaptive_home_intelligence import dashboard
+    from homeassistant.components import frontend
+
+    hass.data[dashboard.REGISTERED] = False
+    hass.data[DOMAIN] = {"first": object()}
+    await dashboard.async_show_dashboard(hass)
+    assert frontend.async_panel_exists(hass, dashboard.PANEL)
+    dashboard.hide_dashboard(hass)
+    assert frontend.async_panel_exists(hass, dashboard.PANEL)
+    hass.data[DOMAIN].clear()
+    dashboard.hide_dashboard(hass)
+    assert not frontend.async_panel_exists(hass, dashboard.PANEL)
+
+
+async def test_daily_query_is_limited_to_one_meter_and_two_days(hass):
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from custom_components.adaptive_home_intelligence import dashboard
+    from homeassistant.components.recorder.statistics import statistics_during_period
+
+    end = datetime(2026, 1, 3, tzinfo=UTC)
+    first = datetime(2026, 1, 1, tzinfo=UTC)
+    rows = [{"end": first.timestamp() + i * 300, "sum": 100 + i} for i in range(577)]
+    executor = AsyncMock(return_value={ENERGY: rows})
+    meter = SimpleNamespace(entity_id=ENERGY)
+    with (
+        patch(
+            "homeassistant.components.recorder.get_instance",
+            return_value=SimpleNamespace(async_add_executor_job=executor),
+        ),
+        patch.object(dashboard.dt_util, "now", return_value=end),
+    ):
+        result = await dashboard.daily_statistics(hass, meter)
+    executor.assert_awaited_once_with(
+        statistics_during_period,
+        hass,
+        datetime(2025, 12, 31, 23, 55, tzinfo=UTC),
+        end,
+        {ENERGY},
+        "5minute",
+        None,
+        {"sum"},
+    )
+    assert result["yesterday"] == result["before"] == 288
+    assert result["difference"] == 0

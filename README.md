@@ -2,7 +2,7 @@
 
 Adaptive Home Intelligence (AHI) is a planned Home Assistant custom integration for learning household patterns, interpreting device states and coordinating bounded, explainable actions.
 
-**Status: experimental Core 0.1.0-alpha.3 / Engine 0.1.0-alpha.2.** Core and Engine provide HTTPS status observation and durable, resumable pairing. Core adds opt-in guided power/energy sensor selection, user-confirmed meanings, local validity monitoring and an on-demand reading/check report. No AI provider, resident learning, device control or automation changes are implemented. Practical HA OS/HACS and hardware acceptance remains with the project owner. [Install (English)](docs/installation.md) · [Installieren (Deutsch)](docs/installation-de.md) · [Prerelease](https://github.com/BlueIceWolf/Adaptive-Home-Intelligence/releases/tag/v0.1.0-alpha.3).
+**Status: experimental Core 0.1.0-alpha.4 / Engine 0.1.0-alpha.2.** Core and Engine provide HTTPS status observation and durable, resumable pairing. Core adds opt-in guided power/energy sensor selection, user-confirmed meanings, local validity monitoring and an on-demand reading/check report, an admin live dashboard and per-meter opt-in local daily comparisons. No AI provider, resident learning, device control or automation changes are implemented. Practical HA OS/HACS and hardware acceptance remains with the project owner. [Install (English)](docs/installation.md) · [Installieren (Deutsch)](docs/installation-de.md) · [Prerelease](https://github.com/BlueIceWolf/Adaptive-Home-Intelligence/releases/tag/v0.1.0-alpha.4).
 
 ## Principles
 
