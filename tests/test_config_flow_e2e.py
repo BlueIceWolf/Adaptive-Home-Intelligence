@@ -13,6 +13,7 @@ from custom_components.adaptive_home_intelligence.const import (
     CONF_INSTALLATION_ID,
     CONF_PAIRING_CODE,
     CONF_URL,
+    CORE_VERSION,
     DOMAIN,
 )
 from custom_components.adaptive_home_intelligence.credentials import get_pairing_client
@@ -107,13 +108,14 @@ async def test_core_config_flow_pairs_over_pinned_tls_and_reconnects(hass):
                 for state in hass.states.async_all()
                 if state.entity_id.startswith(("sensor.", "binary_sensor."))
             ]
-            assert len(states) == 9
+            assert len(states) == 10
             assert all(
                 state.state not in {"unknown", "unavailable"}
                 for state in states
                 if "last_connection_error" not in state.entity_id
             )
             assert any(state.state == "0.1.0-alpha.2" for state in states)
+            assert any(state.state == CORE_VERSION for state in states)
             assert any(state.state == "1.0" for state in states)
 
             await hass.async_add_executor_job(server.shutdown)

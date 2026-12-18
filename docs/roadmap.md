@@ -16,3 +16,5 @@ Targets are not release dates or completed functionality. Core and Engine are in
 | 1.0.0 | Stable interfaces, migrations and reliability verification |
 
 Simulation, forecasting and automation editing require separate design and safety review. No automatic rewriting of HA configuration in initial releases.
+
+Core alpha.3 brings forward a scoped power/energy sensor selection and local validity status, at the owner's request. General entity/area context, Engine analysis and AI providers remain separate future work.

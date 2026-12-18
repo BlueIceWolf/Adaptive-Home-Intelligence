@@ -91,6 +91,8 @@ class PackageTests(unittest.TestCase):
                         "const.py",
                         "coordinator.py",
                         "diagnostics.py",
+                        "energy.py",
+                        "energy_report.py",
                         "credentials.py",
                         "pairing.py",
                         "options_flow.py",

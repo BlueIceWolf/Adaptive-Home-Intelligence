@@ -39,7 +39,7 @@ class AHIConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     ) -> config_entries.OptionsFlow:
         from .options_flow import AHIOptionsFlow
 
-        return AHIOptionsFlow(entry)
+        return AHIOptionsFlow()
 
     def __init__(self) -> None:
         self.discovery_url: str | None = None

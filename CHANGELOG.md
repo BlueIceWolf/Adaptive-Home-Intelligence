@@ -23,6 +23,16 @@
 - Prepare HACS release and manual ZIP assets, independent component updates, explicit App architecture labels/healthchecks/autostart, and secret-free system logs.
 - Provide tested-image artifacts without publication and a compact owner-operated live acceptance checklist.
 
+## Core 0.1.0-alpha.3 – guided energy sensor selection
+
+- Add an explicitly authorized metadata search with power/energy suggestions explained by device class and unit; no names-based guesses about whole-home or PV scope.
+- Add user-confirmed source meanings (household, grid import/export/exchange, PV, individual device or unassigned), without guessing from entity names.
+- Add an on-demand local reading preview with units, last HA report timestamp and per-source next steps; never sum overlapping meters or store preview readings in options/status/diagnostics.
+- Require a separate confirmation before storing up to 16 selected sources, with no preselected candidates; keep the prior selection until replacement or explicit revocation.
+- Monitor only approved sources locally and expose counts for valid, missing, unavailable, changed or invalid readings without exporting household values or names.
+- Preserve source scopes across connection changes; remove listeners and pending refreshes on reload/unload. Add German/English UI and regression coverage.
+- Core remains compatible with Engine 0.1.0-alpha.2 and protocol 1.0. No Engine update, household data transfer, AI or device control is introduced.
+
 ## 0.1.0-alpha.2 – App startup hotfix
 
 - Fix App startup when Supervisor creates root-owned private options.json; grant only the Engine group read access before dropping privileges.
